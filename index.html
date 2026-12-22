@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HPG Physics Hub — Physics Resource Portal by Dr. Hari Prasad Goutam</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="config.js"></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body data-page="index">
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container page-banner-inner">
+      <div>
+        <span class="page-eyebrow" id="hero-eyebrow">FYUGP · NEP 2020 · Gauhati University</span>
+        <h1 id="hero-title">HPG Physics Hub</h1>
+        <p id="hero-tagline"></p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a class="btn btn-primary" href="e-content.html">Explore E-Content</a>
+        <a class="btn btn-outline" href="assignments.html">Submit Assignment</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="page-main">
+    <div class="container">
+
+      <!-- Active Notices Strip (hidden automatically if no active notices exist) -->
+      <section id="notices-section" style="display:none;margin-bottom:24px;">
+        <div class="card" style="border-left:4px solid var(--primary);padding:16px 20px;">
+          <div class="section-header" style="margin-bottom:10px;">
+            <h2 class="section-title" style="font-size:1rem;">Latest Announcements</h2>
+            <span class="badge">Updated</span>
+          </div>
+          <div id="notices-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </section>
+
+      <!-- Faculty Profile Card -->
+      <section class="card faculty-hero" id="faculty-card"></section>
+
+      <!-- Portal Sections Grid -->
+      <section class="section-block">
+        <div class="section-header">
+          <h2 class="section-title">Academic Resources</h2>
+          <span class="badge badge-neutral" id="session-badge"></span>
+        </div>
+        <div class="grid-2" id="home-cards"></div>
+      </section>
+
+      <!-- External Academic Quick Links -->
+      <section class="section-block">
+        <div class="section-header">
+          <h2 class="section-title">Quick Physics References</h2>
+        </div>
+        <div class="quick-links-bar" id="quick-links"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const { CFG, esc, apiGet, formatDateDisplay } = window.HPG;
+      const f = CFG.faculty;
+
+      document.getElementById('hero-title').textContent = CFG.siteName;
+      document.getElementById('hero-tagline').textContent = CFG.tagline;
+      document.getElementById('session-badge').textContent = 'Session ' + CFG.academicSession;
+
+      // Render Faculty Card
+      const card = document.getElementById('faculty-card');
+      card.innerHTML = `
+        <img class="faculty-photo" src="${esc(f.photo)}" alt="${esc(f.name)}">
+        <div>
+          <span class="badge" style="margin-bottom:8px;">Faculty Portal</span>
+          <h2 style="margin:0;font-size:1.35rem;">${esc(f.name)}</h2>
+          <div style="color:var(--text-secondary);font-weight:600;margin-top:3px;">
+            ${esc(f.designation)}, ${esc(f.department)}
+          </div>
+          <div style="color:var(--text-muted);font-size:0.9rem;margin-top:4px;">
+            ${esc(f.institution)}<br>${esc(f.address)} · ${esc(f.affiliation)}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;">
+            ${f.researchInterests.map(r => `<span class="badge badge-neutral">${esc(r)}</span>`).join('')}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center;">
+            <a class="btn btn-primary btn-sm" href="profile.html" target="_blank" rel="noopener">
+              Academic Profile, Publications &amp; CV ↗
+            </a>
+            <a class="btn btn-outline btn-sm" href="${esc(f.scholarUrl)}" target="_blank" rel="noopener">
+              Google Scholar ↗
+            </a>
+            <button type="button" class="btn btn-ghost btn-sm" id="reveal-email-btn">Show Email</button>
+          </div>
+        </div>`;
+
+      document.getElementById('reveal-email-btn').addEventListener('click', (e) => {
+        const addr = f.emailUser + '@' + f.emailDomain;
+        e.target.outerHTML = `<a class="btn btn-ghost btn-sm" href="mailto:${esc(addr)}">${esc(addr)}</a>`;
+      });
+
+      // Render Home Navigation Cards
+      const cardsWrap = document.getElementById('home-cards');
+      const countKeys = ['econtent', 'resources', 'papers', 'openAssignments'];
+      const countLabels = ['items', 'files', 'papers', 'open'];
+
+      cardsWrap.innerHTML = CFG.homeCards.map((c, idx) => `
+        <a class="card card-hover" href="${esc(c.href)}" style="display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;color:inherit;">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+              <span class="badge">${esc(c.badge)}</span>
+              <span class="badge badge-neutral" data-count-key="${countKeys[idx]}" data-count-label="${countLabels[idx]}" style="display:none;"></span>
+            </div>
+            <h3 style="margin:0 0 6px;font-size:1.1rem;color:var(--text);">${esc(c.title)}</h3>
+            <p style="margin:0;color:var(--text-muted);font-size:0.9rem;">${esc(c.desc)}</p>
+          </div>
+          <div style="margin-top:16px;font-size:0.88rem;font-weight:600;color:var(--primary);">${esc(c.cta)} →</div>
+        </a>`).join('');
+
+      // Render External Quick Links
+      document.getElementById('quick-links').innerHTML = CFG.quickLinks.map(q =>
+        `<a class="quick-link-chip" href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.label)} ↗</a>`
+      ).join('');
+
+      // Fetch live notices & counts quietly in background
+      apiGet('getHomeData').then(res => {
+        if (!res || !res.ok) return;
+
+        if (res.notices && res.notices.length) {
+          document.getElementById('notices-section').style.display = 'block';
+          document.getElementById('notices-list').innerHTML = res.notices.map(n => `
+            <div style="padding-bottom:8px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start;">
+              <div>
+                <div style="font-weight:600;font-size:0.94rem;color:var(--text);">${esc(n.Title)}</div>
+                ${n.Body ? `<div style="font-size:0.86rem;color:var(--text-secondary);margin-top:2px;">${esc(n.Body)}</div>` : ''}
+                ${n.LinkURL ? `<a href="${esc(n.LinkURL)}" target="_blank" rel="noopener" style="font-size:0.84rem;font-weight:600;display:inline-block;margin-top:4px;">View Details ↗</a>` : ''}
+              </div>
+              <span class="badge badge-neutral">${esc(formatDateDisplay(n.Date))}</span>
+            </div>`).join('');
+        }
+
+        if (res.counts) {
+          document.querySelectorAll('[data-count-key]').forEach(el => {
+            const val = res.counts[el.dataset.countKey];
+            if (typeof val === 'number' && val > 0) {
+              el.textContent = val + ' ' + el.dataset.countLabel;
+              el.style.display = 'inline-flex';
+            }
+          });
+        }
+      }).catch(() => {});
+    });
+  </script>
+</body>
+</html>
