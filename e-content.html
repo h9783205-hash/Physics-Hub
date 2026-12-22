@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Content (4-Quadrant) — HPG Physics Hub</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="config.js"></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body data-page="e-content">
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container page-banner-inner">
+      <div>
+        <span class="page-eyebrow">Structured UGC 4-Quadrant Modules</span>
+        <h1>E-Content Repository</h1>
+        <p>Course-wise structured e-tutorials, lecture modules, web references, and self-assessment materials aligned with the Gauhati University FYUGP Physics syllabus.</p>
+      </div>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" id="toggle-cas-btn">CAS Summary Table</button>
+        <button type="button" class="btn btn-primary btn-sm" id="print-cas-btn" style="display:none;">Print / Save CAS PDF</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="page-main">
+    <div class="container">
+
+      <!-- Print Header (only visible when printing CAS Summary) -->
+      <div class="print-only" style="margin-bottom:18px;border-bottom:2px solid #0f172a;padding-bottom:10px;">
+        <h2 style="margin:0;">Structured E-Content Summary (4-Quadrant Format)</h2>
+        <div id="print-faculty-meta" style="font-size:0.9rem;margin-top:4px;"></div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar no-print">
+        <select id="ec-session"><option value="">All Sessions</option></select>
+        <select id="ec-semester"><option value="">All Semesters</option></select>
+        <select id="ec-paper"><option value="">All Papers</option></select>
+        <input type="search" id="ec-search" class="search-input" placeholder="Search module or topic...">
+      </div>
+
+      <!-- Interactive 4-Quadrant Module View -->
+      <div id="ec-module-view">
+        <div class="loader"><span class="spinner"></span> Loading E-Content modules...</div>
+      </div>
+
+      <!-- Formal CAS Promotion Summary Table View -->
+      <div id="ec-cas-view" style="display:none;"></div>
+
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const { CFG, esc, apiGet, populateSelect, renderYouTubeFacade, bindYouTubeFacades, extractDriveId, driveDownloadUrl, openPreviewModal, formatDateDisplay } = window.HPG;
+      const f = CFG.faculty;
+
+      document.getElementById('print-faculty-meta').textContent =
+        `${f.name}, ${f.designation}, ${f.department}, ${f.institution} (${f.affiliation})`;
+
+      let allItems = [];
+      let casMode = false;
+
+      const sessionSel = document.getElementById('ec-session');
+      const semSel = document.getElementById('ec-semester');
+      const paperSel = document.getElementById('ec-paper');
+      const searchIn = document.getElementById('ec-search');
+      const moduleView = document.getElementById('ec-module-view');
+      const casView = document.getElementById('ec-cas-view');
+      const toggleBtn = document.getElementById('toggle-cas-btn');
+      const printBtn = document.getElementById('print-cas-btn');
+
+      toggleBtn.addEventListener('click', () => {
+        casMode = !casMode;
+        toggleBtn.textContent = casMode ? '← Back to Module View' : 'CAS Summary Table';
+        printBtn.style.display = casMode ? 'inline-flex' : 'none';
+        moduleView.style.display = casMode ? 'none' : 'block';
+        casView.style.display = casMode ? 'block' : 'none';
+        render();
+      });
+
+      printBtn.addEventListener('click', () => window.print());
+
+      function getFiltered() {
+        const s = sessionSel.value, sem = semSel.value, pap = paperSel.value;
+        const q = (searchIn.value || '').trim().toLowerCase();
+        return allItems.filter(it => {
+          if (s && it.AcademicSession !== s) return false;
+          if (sem && it.Semester !== sem) return false;
+          if (pap && `${it.PaperCode} — ${it.PaperName}` !== pap) return false;
+          if (q) {
+            const hay = `${it.PaperCode} ${it.PaperName} ${it.ModuleNo} ${it.ModuleTitle} ${it.Title} ${it.ItemType} ${it.Notes}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderRow(item) {
+        if (item.Quadrant === 'Q1' && window.HPG.extractYouTubeId(item.URL)) {
+          return `
+            <li style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;">
+              ${renderYouTubeFacade(item.URL, item.Title)}
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <div class="resource-row-title">${esc(item.Title)}</div>
+                  <div class="resource-row-meta">${esc(item.ItemType || 'Video')}${item.PublishedDate ? ' · ' + esc(formatDateDisplay(item.PublishedDate)) : ''}</div>
+                </div>
+                <a class="btn btn-outline btn-sm" href="${esc(item.URL)}" target="_blank" rel="noopener">YouTube ↗</a>
+              </div>
+            </li>`;
+        }
+
+        const isDrive = Boolean(extractDriveId(item.URL));
+        return `
+          <li class="resource-row">
+            <div style="min-width:0;">
+              <div class="resource-row-title">${esc(item.Title)}</div>
+              <div class="resource-row-meta">
+                <span class="badge badge-neutral" style="font-size:0.7rem;padding:1px 7px;">${esc(item.ItemType || 'Link')}</span>
+                ${item.PublishedDate ? ' · ' + esc(formatDateDisplay(item.PublishedDate)) : ''}
+                ${item.Notes ? ' · ' + esc(item.Notes) : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              ${isDrive ? `<button type="button" class="btn btn-ghost btn-sm ec-preview-btn" data-title="${esc(item.Title)}" data-url="${esc(item.URL)}">Preview</button>` : ''}
+              <a class="btn btn-outline btn-sm" href="${esc(isDrive ? driveDownloadUrl(item.URL) : item.URL)}" target="_blank" rel="noopener">${isDrive ? 'Download' : 'Open ↗'}</a>
+            </div>
+          </li>`;
+      }
+
+      function renderModules(items) {
+        if (!items.length) {
+          moduleView.innerHTML = `<div class="empty-state">No E-Content modules published for the selected filters yet.</div>`;
+          return;
+        }
+
+        // Group by Paper -> Module
+        const papers = new Map();
+        items.forEach(it => {
+          const pKey = `${it.Semester}||${it.PaperCode}||${it.PaperName}`;
+          if (!papers.has(pKey)) {
+            papers.set(pKey, {
+              semester: it.Semester, paperCode: it.PaperCode, paperName: it.PaperName,
+              session: it.AcademicSession, modules: new Map()
+            });
+          }
+          const p = papers.get(pKey);
+          const mKey = `${it.ModuleNo || '1'}||${it.ModuleTitle || 'General Module'}`;
+          if (!p.modules.has(mKey)) {
+            p.modules.set(mKey, { no: it.ModuleNo || '1', title: it.ModuleTitle || 'General Module', items: [] });
+          }
+          p.modules.get(mKey).items.push(it);
+        });
+
+        let html = '';
+        let firstPaper = true;
+        papers.forEach(paper => {
+          html += `
+            <details class="accordion" ${firstPaper ? 'open' : ''}>
+              <summary>
+                <span>
+                  ${esc(paper.paperName)}
+                  ${paper.paperCode ? `<span class="badge" style="margin-left:8px;">${esc(paper.paperCode)}</span>` : ''}
+                  ${paper.semester ? `<span class="badge badge-neutral" style="margin-left:4px;">${esc(paper.semester)} Sem</span>` : ''}
+                </span>
+              </summary>
+              <div class="accordion-body">`;
+          firstPaper = false;
+
+          const sortedMods = Array.from(paper.modules.values()).sort((a, b) => (parseInt(a.no, 10) || 0) - (parseInt(b.no, 10) || 0));
+          sortedMods.forEach((mod, mIdx) => {
+            html += `
+              <div style="${mIdx > 0 ? 'margin-top:22px;padding-top:20px;border-top:1px solid var(--border);' : ''}">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                  <h3 style="margin:0;font-size:1.02rem;color:var(--primary);">Module ${esc(mod.no)}: ${esc(mod.title)}</h3>
+                  ${paper.session ? `<span class="badge badge-neutral">Session ${esc(paper.session)}</span>` : ''}
+                </div>
+                <div class="quadrant-grid">
+                  ${CFG.quadrants.map(q => {
+                    const qItems = mod.items.filter(x => x.Quadrant === q.id);
+                    return `
+                      <div class="quadrant-card">
+                        <h4>${esc(q.label)}</h4>
+                        ${qItems.length
+                          ? `<ul class="resource-list">${qItems.map(renderRow).join('')}</ul>`
+                          : `<div style="font-size:0.84rem;color:var(--text-muted);font-style:italic;">No resources added in this quadrant yet.</div>`}
+                      </div>`;
+                  }).join('')}
+                </div>
+              </div>`;
+          });
+
+          html += `</div></details>`;
+        });
+
+        moduleView.innerHTML = html;
+        bindYouTubeFacades(moduleView);
+        moduleView.querySelectorAll('.ec-preview-btn').forEach(btn => {
+          btn.addEventListener('click', () => openPreviewModal(btn.dataset.title, btn.dataset.url));
+        });
+      }
+
+      function renderCasTable(items) {
+        if (!items.length) {
+          casView.innerHTML = `<div class="empty-state">No records match the current filter.</div>`;
+          return;
+        }
+        const qLabelMap = {};
+        CFG.quadrants.forEach(q => { qLabelMap[q.id] = q.short; });
+
+        casView.innerHTML = `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Sl.</th>
+                  <th>Session</th>
+                  <th>Sem</th>
+                  <th>Paper</th>
+                  <th>Module</th>
+                  <th>Quadrant</th>
+                  <th>Resource Title &amp; Type</th>
+                  <th>Date</th>
+                  <th>URL</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${items.map((it, i) => `
+                  <tr>
+                    <td>${i + 1}</td>
+                    <td>${esc(it.AcademicSession || '—')}</td>
+                    <td>${esc(it.Semester || '—')}</td>
+                    <td><strong>${esc(it.PaperCode || '')}</strong><br>${esc(it.PaperName || '')}</td>
+                    <td>Mod ${esc(it.ModuleNo || '1')}: ${esc(it.ModuleTitle || '')}</td>
+                    <td>${esc(it.Quadrant)} (${esc(qLabelMap[it.Quadrant] || '')})</td>
+                    <td>${esc(it.Title)} <span class="badge badge-neutral">${esc(it.ItemType)}</span></td>
+                    <td style="white-space:nowrap;">${esc(formatDateDisplay(it.PublishedDate))}</td>
+                    <td><a href="${esc(it.URL)}" target="_blank" rel="noopener">Open ↗</a></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      function render() {
+        const items = getFiltered();
+        if (casMode) renderCasTable(items);
+        else renderModules(items);
+      }
+
+      [sessionSel, semSel, paperSel].forEach(el => el.addEventListener('change', render));
+      searchIn.addEventListener('input', render);
+
+      apiGet('getEContent').then(res => {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'Could not load E-Content.');
+        allItems = res.items || [];
+
+        const sessions = [...new Set(allItems.map(x => x.AcademicSession).filter(Boolean))].sort().reverse();
+        const sems = [...new Set(allItems.map(x => x.Semester).filter(Boolean))];
+        const papers = [...new Set(allItems.map(x => `${x.PaperCode} — ${x.PaperName}`).filter(Boolean))].sort();
+
+        populateSelect(sessionSel, sessions, 'All Sessions');
+        populateSelect(semSel, sems, 'All Semesters');
+        populateSelect(paperSel, papers, 'All Papers');
+        render();
+      }).catch(err => {
+        moduleView.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+      });
+    });
+  </script>
+</body>
+</html>
