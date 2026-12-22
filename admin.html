@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin Panel — HPG Physics Hub</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="config.js"></script>
+  <script src="assets/app.js" defer></script>
+  <!-- SheetJS for Blank Excel Template & Student Roster Import -->
+  <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- MathJax for Live Assignment Formula Composer -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    .admin-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+    .stat-num { font-size: 1.45rem; font-weight: 700; color: var(--primary); line-height: 1.2; }
+    .stat-lbl { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+    .tex-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .tex-btn {
+      padding: 4px 9px;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .tex-btn:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .math-preview-box {
+      min-height: 70px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 0.94rem;
+      overflow-x: auto;
+    }
+    .admin-panel { display: none; }
+    .admin-panel.active { display: block; }
+    .inline-input {
+      padding: 5px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      font-size: 0.84rem;
+      font-family: inherit;
+    }
+    .checklist-box {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      background: var(--bg);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 12px;
+      font-size: 0.86rem;
+    }
+    @media (max-width: 720px) {
+      .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .checklist-box { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body data-page="admin" data-layout="minimal">
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div class="container">
+
+      <!-- ==================== LOGIN SCREEN ==================== -->
+      <section id="login-view" style="max-width:420px;margin:32px auto;">
+        <div class="card">
+          <span class="badge" style="margin-bottom:8px;">Faculty Access Only</span>
+          <h1 style="margin:0 0 6px;font-size:1.4rem;">Admin Login</h1>
+          <p style="margin:0 0 18px;font-size:0.88rem;color:var(--text-muted);">
+            Sign in to manage E-Content, Learning Resources, Question Papers, Assignments, Students, Publications, Notices, and Public CV.
+          </p>
+          <form id="login-form" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="form-group">
+              <label for="login-user">Username</label>
+              <input id="login-user" type="text" autocomplete="username" required value="admin">
+            </div>
+            <div class="form-group">
+              <label for="login-pass">Password</label>
+              <input id="login-pass" type="password" autocomplete="current-password" required placeholder="Enter password">
+            </div>
+            <button type="submit" class="btn btn-primary" id="login-btn">Sign In</button>
+          </form>
+          <div id="login-msg"></div>
+        </div>
+      </section>
+
+      <!-- ==================== ADMIN DASHBOARD ==================== -->
+      <section id="dashboard-view" style="display:none;">
+        <div class="admin-topbar">
+          <div>
+            <h1 style="margin:0;font-size:1.5rem;">Faculty Control Panel</h1>
+            <div style="font-size:0.86rem;color:var(--text-muted);">Changes publish live to HPG Physics Hub immediately.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="refresh-all-btn">Refresh Data</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="logout-btn">Log Out</button>
+          </div>
+        </div>
+
+        <!-- Default Password Security Reminder -->
+        <div id="default-pass-alert" class="alert alert-warning" style="display:none;">
+          <strong>Security Notice:</strong> You are currently using the default password. Please change it right away under the <strong>Notices, CV &amp; Settings</strong> tab.
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="stat-strip" id="stat-strip">
+          <div class="stat-box"><div class="stat-num" id="st-econtent">—</div><div class="stat-lbl">E-Content Items</div></div>
+          <div class="stat-box"><div class="stat-num" id="st-resources">—</div><div class="stat-lbl">Notes &amp; E-Books</div></div>
+          <div class="stat-box"><div class="stat-num" id="st-papers">—</div><div class="stat-lbl">Question Papers</div></div>
+          <div class="stat-box"><div class="stat-num" id="st-students">—</div><div class="stat-lbl">Roster Students</div></div>
+        </div>
+
+        <!-- Suggested Paper Datalists -->
+        <datalist id="paper-codes-list"></datalist>
+        <datalist id="paper-names-list"></datalist>
+
+        <!-- Navigation Tabs -->
+        <div class="tabs" id="admin-tabs">
+          <button type="button" class="tab-btn active" data-tab="tab-econtent">E-Content (CAS)</button>
+          <button type="button" class="tab-btn" data-tab="tab-resources">Learning Resources</button>
+          <button type="button" class="tab-btn" data-tab="tab-papers">Question Papers</button>
+          <button type="button" class="tab-btn" data-tab="tab-assignments">Assignments</button>
+          <button type="button" class="tab-btn" data-tab="tab-students">Students</button>
+          <button type="button" class="tab-btn" data-tab="tab-publications">Publications</button>
+          <button type="button" class="tab-btn" data-tab="tab-settings">Notices, CV &amp; Settings</button>
+        </div>
+
+        <!-- ==================== TAB 1: E-CONTENT (CAS) ==================== -->
+        <div id="tab-econtent" class="admin-panel active">
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:14px;">Add Structured E-Content Item (4-Quadrant)</h2>
+            <form id="ec-form" class="form-grid">
+              <div class="form-group">
+                <label>Academic Session</label>
+                <select id="ec-session" required></select>
+              </div>
+              <div class="form-group">
+                <label>Semester</label>
+                <select id="ec-semester" required></select>
+              </div>
+              <div class="form-group">
+                <label>Paper Code</label>
+                <input id="ec-code" type="text" list="paper-codes-list" placeholder="e.g. PHY0500104" required>
+              </div>
+              <div class="form-group">
+                <label>Paper Name</label>
+                <input id="ec-paper" type="text" list="paper-names-list" placeholder="e.g. Atomic and Molecular Physics" required>
+              </div>
+              <div class="form-group">
+                <label>Module Number</label>
+                <input id="ec-modno" type="text" placeholder="e.g. 1" required>
+              </div>
+              <div class="form-group">
+                <label>Module Title</label>
+                <input id="ec-modtitle" type="text" placeholder="e.g. Atomic Structure & Vector Atom Model" required>
+              </div>
+              <div class="form-group">
+                <label>Quadrant</label>
+                <select id="ec-quad" required></select>
+              </div>
+              <div class="form-group">
+                <label>Item Type</label>
+                <select id="ec-type" required>
+                  <option value="Video">Video (YouTube)</option>
+                  <option value="PDF">PDF Notes</option>
+                  <option value="PPT">Presentation (PPT/PDF)</option>
+                  <option value="Simulation">Web Simulation / Link</option>
+                  <option value="Quiz">Self-Assessment / Quiz</option>
+                  <option value="Assignment">Practice / Assignment</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label>Resource Title</label>
+                <input id="ec-title" type="text" placeholder="e.g. Lecture 1: Vector Atom Model & Space Quantization" required>
+              </div>
+              <div class="form-group">
+                <label>Paste URL (YouTube / PhET / Form / External Link)</label>
+                <input id="ec-url" type="url" placeholder="https://youtu.be/... or leave blank if uploading PDF">
+              </div>
+              <div class="form-group">
+                <label>OR Upload File (PDF / PPTX · Max 15 MB)</label>
+                <input id="ec-file" type="file" accept=".pdf,.ppt,.pptx,.doc,.docx">
+                <span class="form-hint">For Q1 videos, paste a YouTube link. For Q2/Q4 documents, upload PDF directly.</span>
+              </div>
+              <div class="form-group">
+                <label>Published Date (for CAS record)</label>
+                <input id="ec-date" type="date">
+              </div>
+              <div class="form-group">
+                <label>Short Note (Optional)</label>
+                <input id="ec-notes" type="text" placeholder="e.g. Duration 22 min / Revised edition">
+              </div>
+              <div class="form-group full">
+                <button type="submit" class="btn btn-primary" id="ec-submit-btn">Publish E-Content Item</button>
+              </div>
+            </form>
+            <div id="ec-msg"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-header">
+              <h3 class="section-title">Published E-Content Items</h3>
+              <a class="btn btn-outline btn-sm" href="e-content.html" target="_blank">Open Public View / CAS Print ↗</a>
+            </div>
+            <div id="ec-table-wrap"><div class="loader"><span class="spinner"></span> Loading...</div></div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 2: LEARNING RESOURCES ==================== -->
+        <div id="tab-resources" class="admin-panel">
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:14px;">Upload Quick Exam Note or E-Book</h2>
+            <form id="res-form" class="form-grid">
+              <div class="form-group">
+                <label>Category</label>
+                <select id="res-cat" required>
+                  <option value="QuickNote">Quick Exam Note</option>
+                  <option value="EBook">E-Book / Reference Material</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Semester</label>
+                <select id="res-sem"></select>
+              </div>
+              <div class="form-group">
+                <label>Paper / Subject Name</label>
+                <input id="res-paper" type="text" list="paper-names-list" placeholder="e.g. Mathematical Physics" required>
+              </div>
+              <div class="form-group">
+                <label>Author / Edition / Tag (Optional)</label>
+                <input id="res-author" type="text" placeholder="e.g. Unit 1 Quick Revision / D. J. Griffiths">
+              </div>
+              <div class="form-group full">
+                <label>Title</label>
+                <input id="res-title" type="text" placeholder="e.g. Vector Calculus — Exam Formula & Solved Problems" required>
+              </div>
+              <div class="form-group">
+                <label>Upload PDF (Max 15 MB)</label>
+                <input id="res-file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx">
+              </div>
+              <div class="form-group">
+                <label>OR External Link (for textbooks &gt; 15 MB)</label>
+                <input id="res-url" type="url" placeholder="https://...">
+              </div>
+              <div class="form-group full">
+                <button type="submit" class="btn btn-primary" id="res-submit-btn">Upload Resource</button>
+              </div>
+            </form>
+            <div id="res-msg"></div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-title" style="margin-bottom:12px;">Uploaded Learning Resources</h3>
+            <div id="res-table-wrap"><div class="loader"><span class="spinner"></span> Loading...</div></div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 3: QUESTION PAPERS ==================== -->
+        <div id="tab-papers" class="admin-panel">
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:14px;">Upload Previous Year Question Paper</h2>
+            <form id="qp-form" class="form-grid">
+              <div class="form-group">
+                <label>Semester</label>
+                <select id="qp-sem" required></select>
+              </div>
+              <div class="form-group">
+                <label>Paper Type</label>
+                <select id="qp-type" required></select>
+              </div>
+              <div class="form-group">
+                <label>Paper Code</label>
+                <input id="qp-code" type="text" list="paper-codes-list" placeholder="e.g. PHY0100104">
+              </div>
+              <div class="form-group">
+                <label>Paper Name</label>
+                <input id="qp-name" type="text" list="paper-names-list" placeholder="e.g. Mathematical Physics & Mechanics" required>
+              </div>
+              <div class="form-group">
+                <label>Exam Year</label>
+                <input id="qp-year" type="text" placeholder="e.g. 2025" required>
+              </div>
+              <div class="form-group">
+                <label>Academic Session (Optional)</label>
+                <select id="qp-session"></select>
+              </div>
+              <div class="form-group">
+                <label>Upload Question Paper PDF (Max 15 MB)</label>
+                <input id="qp-file" type="file" accept=".pdf,image/*">
+              </div>
+              <div class="form-group">
+                <label>OR External Link (Optional)</label>
+                <input id="qp-url" type="url" placeholder="Leave blank if uploading PDF">
+              </div>
+              <div class="form-group full">
+                <button type="submit" class="btn btn-primary" id="qp-submit-btn">Upload Question Paper</button>
+              </div>
+            </form>
+            <div id="qp-msg"></div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-title" style="margin-bottom:12px;">Uploaded Question Papers</h3>
+            <div id="qp-table-wrap"><div class="loader"><span class="spinner"></span> Loading...</div></div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 4: ASSIGNMENTS & GRADING ==================== -->
+        <div id="tab-assignments" class="admin-panel">
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:14px;">Create Assignment (with Live MathJax Equations)</h2>
+            <form id="as-form" class="form-grid">
+              <div class="form-group">
+                <label>Academic Session</label>
+                <select id="as-session" required></select>
+              </div>
+              <div class="form-group">
+                <label>Semester</label>
+                <select id="as-sem" required></select>
+              </div>
+              <div class="form-group">
+                <label>Paper Code</label>
+                <input id="as-code" type="text" list="paper-codes-list" placeholder="e.g. PHY0500104" required>
+              </div>
+              <div class="form-group">
+                <label>Paper Name</label>
+                <input id="as-paper" type="text" list="paper-names-list" placeholder="e.g. Atomic and Molecular Physics" required>
+              </div>
+              <div class="form-group">
+                <label>Assignment No.</label>
+                <input id="as-no" type="text" value="1" required>
+              </div>
+              <div class="form-group">
+                <label>Assignment Title</label>
+                <input id="as-title" type="text" placeholder="e.g. Vector Atom Model & Zeeman Effect" required>
+              </div>
+              <div class="form-group">
+                <label>Due Date &amp; Time</label>
+                <input id="as-due" type="datetime-local">
+              </div>
+              <div class="form-group">
+                <label>Student Access Mode</label>
+                <select id="as-mode">
+                  <option value="Roster-Only">Departmental Roster (Enrollment No. + DOB)</option>
+                  <option value="Open">Open Submission (for cross-dept MDC students)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Late Submission Policy</label>
+                <select id="as-late">
+                  <option value="true">Allow after deadline (flag as Late)</option>
+                  <option value="false">Hard close after deadline</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Optional Question PDF / Diagram (Max 15 MB)</label>
+                <input id="as-file" type="file" accept=".pdf,image/*">
+              </div>
+
+              <!-- MathJax Question Composer -->
+              <div class="form-group full">
+                <label for="as-body">Assignment Questions &amp; Instructions (supports LaTeX: <code>$...$</code> inline, <code>$$...$$</code> display)</label>
+                <div class="tex-toolbar" id="tex-toolbar">
+                  <button type="button" class="tex-btn" data-ins="$ $">Inline $...$</button>
+                  <button type="button" class="tex-btn" data-ins="\n$$\n\n$$\n">Display $$...$$</button>
+                  <button type="button" class="tex-btn" data-ins="\frac{a}{b}">\frac</button>
+                  <button type="button" class="tex-btn" data-ins="\vec{A}">\vec</button>
+                  <button type="button" class="tex-btn" data-ins="\int_{0}^{\infty} ">\int</button>
+                  <button type="button" class="tex-btn" data-ins="\frac{\partial }{\partial x}">\partial</button>
+                  <button type="button" class="tex-btn" data-ins="\vec{\nabla}">\nabla</button>
+                  <button type="button" class="tex-btn" data-ins="\sum_{i=1}^{n} ">\sum</button>
+                  <button type="button" class="tex-btn" data-ins="\sqrt{}">\sqrt</button>
+                  <button type="button" class="tex-btn" data-ins="\hbar">\hbar</button>
+                  <button type="button" class="tex-btn" data-ins="\theta">\theta</button>
+                  <button type="button" class="tex-btn" data-ins="\omega">\omega</button>
+                  <button type="button" class="tex-btn" data-ins="\lambda">\lambda</button>
+                  <button type="button" class="tex-btn" data-ins="\times">\times</button>
+                </div>
+                <textarea id="as-body" style="min-height:140px;font-family:var(--font-mono);font-size:0.88rem;" placeholder="1. Derive the expression for the Bohr radius $a_0 = \frac{4\pi\epsilon_0\hbar^2}{me^2}$.&#10;&#10;2. Show that for a central force field, $\vec{\nabla} \times \vec{F} = 0$."></textarea>
+              </div>
+              <div class="form-group full">
+                <label>Live Equation Preview</label>
+                <div id="as-math-preview" class="math-preview-box">
+                  <span style="color:var(--text-muted);font-style:italic;">Type above to preview formatted equations...</span>
+                </div>
+              </div>
+
+              <div class="form-group full">
+                <button type="submit" class="btn btn-primary" id="as-submit-btn">Publish Assignment</button>
+              </div>
+            </form>
+            <div id="as-msg"></div>
+          </div>
+
+          <!-- Existing Assignments & View Submissions -->
+          <div class="section-block">
+            <h3 class="section-title" style="margin-bottom:12px;">All Assignments</h3>
+            <div id="as-table-wrap"><div class="loader"><span class="spinner"></span> Loading...</div></div>
+          </div>
+
+          <!-- Submissions Viewer & Grading Box -->
+          <div id="submissions-panel" class="section-block" style="display:none;">
+            <div class="card">
+              <div class="section-header">
+                <div>
+                  <h3 class="section-title" id="sub-panel-title">Submissions</h3>
+                  <div id="sub-panel-meta" style="font-size:0.84rem;color:var(--text-muted);"></div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-sm" id="export-subs-csv">Export CSV</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="close-subs-btn">Close</button>
+                </div>
+              </div>
+              <div id="sub-table-wrap"></div>
+              <div id="missing-students-wrap" style="margin-top:20px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 5: STUDENTS (ROSTER & PROMOTION) ==================== -->
+        <div id="tab-students" class="admin-panel">
+          <div class="grid-2">
+            <!-- Card A: Import Batch from Excel -->
+            <div class="card">
+              <div class="section-header" style="margin-bottom:10px;">
+                <h2 class="section-title">Import Student Batch</h2>
+                <button type="button" class="btn btn-outline btn-sm" id="dl-template-btn">Download Blank Excel</button>
+              </div>
+              <p style="margin:0 0 14px;font-size:0.84rem;color:var(--text-muted);">
+                Copy-paste columns from Samarth into the blank template (<code>Enrollment No</code>, <code>Name</code>, <code>DOB</code>, <code>Category</code>, <code>GU Roll No</code>) and upload here. Dates are auto-normalized to <code>ddmmyyyy</code>.
+              </p>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Batch Label</label>
+                  <input id="imp-batch" type="text" placeholder="e.g. 2026 Batch" required>
+                </div>
+                <div class="form-group">
+                  <label>Academic Session</label>
+                  <select id="imp-session"></select>
+                </div>
+                <div class="form-group">
+                  <label>Current Semester</label>
+                  <select id="imp-sem"></select>
+                </div>
+                <div class="form-group">
+                  <label>Select Excel / CSV File</label>
+                  <input id="imp-file" type="file" accept=".xlsx,.xls,.csv">
+                </div>
+              </div>
+              <div id="imp-preview-wrap" style="margin-top:14px;"></div>
+              <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="imp-confirm-btn" style="display:none;">Import Valid Rows</button>
+              </div>
+              <div id="imp-msg"></div>
+            </div>
+
+            <!-- Card B: Promote Batch to Next Semester -->
+            <div class="card">
+              <h2 class="section-title" style="margin-bottom:10px;">Promote Batch to Next Semester</h2>
+              <p style="margin:0 0 14px;font-size:0.84rem;color:var(--text-muted);">
+                Select a batch to promote active students to the next semester (or mark as Passed Out). Uncheck any student who dropped out.
+              </p>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Select Batch</label>
+                  <select id="pro-batch"><option value="">-- Select Batch --</option></select>
+                </div>
+                <div class="form-group">
+                  <label>Target Academic Session</label>
+                  <select id="pro-session"></select>
+                </div>
+                <div class="form-group full">
+                  <label>Promote To</label>
+                  <select id="pro-target">
+                    <option value="2nd">2nd Semester</option>
+                    <option value="3rd">3rd Semester</option>
+                    <option value="4th">4th Semester</option>
+                    <option value="5th">5th Semester</option>
+                    <option value="6th">6th Semester</option>
+                    <option value="PASSED_OUT">Mark as Passed Out</option>
+                  </select>
+                </div>
+              </div>
+              <div id="pro-checklist-wrap" style="margin-top:12px;"></div>
+              <button type="button" class="btn btn-primary btn-sm" id="pro-submit-btn" style="margin-top:12px;" disabled>Promote Selected Students</button>
+              <div id="pro-msg"></div>
+            </div>
+          </div>
+
+          <!-- Student Roster Table & Add/Edit Individual -->
+          <div class="section-block">
+            <div class="section-header">
+              <h3 class="section-title">Departmental Student Roster</h3>
+              <button type="button" class="btn btn-primary btn-sm" id="add-student-btn">+ Add Student</button>
+            </div>
+            <div class="filter-bar">
+              <select id="stu-filter-batch"><option value="">All Batches</option></select>
+              <select id="stu-filter-sem"><option value="">All Semesters</option></select>
+              <select id="stu-filter-status">
+                <option value="Active">Active Only</option>
+                <option value="">All Statuses</option>
+                <option value="Passed Out">Passed Out</option>
+                <option value="Dropped">Dropped</option>
+              </select>
+              <input type="search" id="stu-search" class="search-input" placeholder="Search name, enrollment no., or GU roll no...">
+            </div>
+            <div id="stu-table-wrap"><div class="loader"><span class="spinner"></span> Loading...</div></div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 6: PUBLICATIONS ==================== -->
+        <div id="tab-publications" class="admin-panel">
+          <div class="card">
+            <h2 class="section-title" id="pub-form-heading" style="margin-bottom:14px;">Add Publication / Presentation</h2>
+            <form id="pub-form" class="form-grid">
+              <input type="hidden" id="pub-edit-id">
+              <div class="form-group">
+                <label>Category</label>
+                <select id="pub-cat" required></select>
+              </div>
+              <div class="form-group">
+                <label>Year</label>
+                <input id="pub-year" type="text" placeholder="e.g. 2026" required>
+              </div>
+              <div class="form-group full">
+                <label>Title</label>
+                <input id="pub-title" type="text" placeholder="Full title of paper, chapter, book, or talk" required>
+              </div>
+              <div class="form-group full">
+                <label>Authors</label>
+                <input id="pub-authors" type="text" placeholder="e.g. H. P. Goutam and ..." required>
+              </div>
+              <div class="form-group full">
+                <label>Journal / Conference / Publisher / Book Name</label>
+                <input id="pub-venue" type="text" placeholder="e.g. Physics of Plasmas, Vol. ..." required>
+              </div>
+              <div class="form-group">
+                <label>DOI / Link (Optional)</label>
+                <input id="pub-link" type="url" placeholder="https://doi.org/...">
+              </div>
+              <div class="form-group">
+                <label>ISBN / Pages / Remarks (Optional)</label>
+                <input id="pub-notes" type="text" placeholder="e.g. ISBN ..., pp. 12-28">
+              </div>
+              <div class="form-group full" style="flex-direction:row;gap:10px;">
+                <button type="submit" class="btn btn-primary" id="pub-submit-btn">Add Publication</button>
+                <button type="button" class="btn btn-ghost" id="pub-cancel-edit" style="display:none;">Cancel Edit</button>
+              </div>
+            </form>
+            <div id="pub-msg"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-header">
+              <h3 class="section-title">All Publications &amp; Contributions</h3>
+              <a class="btn btn-outline btn-sm" href="profile.html" target="_blank">Preview Profile Page ↗</a>
+            </div>
+            <div id="pub-table-wrap"><div class="loader"><span class="spinner"></span> Loading...</div></div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 7: NOTICES, CV & SETTINGS ==================== -->
+        <div id="tab-settings" class="admin-panel">
+          <div class="grid-2">
+            <!-- Notices -->
+            <div class="card">
+              <h2 class="section-title" style="margin-bottom:14px;">Post Homepage Announcement</h2>
+              <form id="ntc-form" style="display:flex;flex-direction:column;gap:12px;">
+                <div class="form-group">
+                  <label>Notice Title</label>
+                  <input id="ntc-title" type="text" placeholder="e.g. Sem 5 Assignment 1 deadline extended" required>
+                </div>
+                <div class="form-group">
+                  <label>Details (Optional)</label>
+                  <textarea id="ntc-body" style="min-height:80px;" placeholder="Short announcement text..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label>Link URL (Optional)</label>
+                  <input id="ntc-link" type="url" placeholder="https://...">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" id="ntc-submit-btn">Publish Notice</button>
+              </form>
+              <div id="ntc-msg"></div>
+              <div id="ntc-list-wrap" style="margin-top:18px;"></div>
+            </div>
+
+            <!-- Public CV + Change Password -->
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="card">
+                <h2 class="section-title" style="margin-bottom:8px;">Update Public CV (PDF)</h2>
+                <p style="margin:0 0 12px;font-size:0.84rem;color:var(--text-muted);">
+                  Appears on <code>profile.html</code>. Keep it web-safe (omit personal address, DOB, ID numbers, and scanned signature).
+                </p>
+                <div id="cv-current-info" style="font-size:0.86rem;margin-bottom:12px;"></div>
+                <form id="cv-form" style="display:flex;flex-direction:column;gap:10px;">
+                  <input id="cv-file" type="file" accept=".pdf" required>
+                  <button type="submit" class="btn btn-primary btn-sm" id="cv-submit-btn">Upload &amp; Replace Public CV</button>
+                </form>
+                <div id="cv-msg"></div>
+              </div>
+
+              <div class="card">
+                <h2 class="section-title" style="margin-bottom:12px;">Change Admin Password</h2>
+                <form id="pw-form" style="display:flex;flex-direction:column;gap:10px;">
+                  <div class="form-group">
+                    <label>Current Password</label>
+                    <input id="pw-cur" type="password" required>
+                  </div>
+                  <div class="form-group">
+                    <label>New Password (min 8 characters)</label>
+                    <input id="pw-new" type="password" minlength="8" required>
+                  </div>
+                  <div class="form-group">
+                    <label>Confirm New Password</label>
+                    <input id="pw-cnf" type="password" minlength="8" required>
+                  </div>
+                  <button type="submit" class="btn btn-outline btn-sm" id="pw-submit-btn">Update Password</button>
+                </form>
+                <div id="pw-msg"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Add / Edit Individual Student Modal -->
+  <div class="modal-overlay" id="student-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="stu-modal-title">Add / Edit Student</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="stu-modal-close">Close</button>
+      </div>
+      <form id="stu-edit-form" class="form-grid">
+        <input type="hidden" id="sm-orig-enr">
+        <div class="form-group">
+          <label>Enrollment No. *</label>
+          <input id="sm-enr" type="text" required>
+        </div>
+        <div class="form-group">
+          <label>GU Roll No. (add later when issued)</label>
+          <input id="sm-roll" type="text" placeholder="Optional">
+        </div>
+        <div class="form-group full">
+          <label>Full Name *</label>
+          <input id="sm-name" type="text" required>
+        </div>
+        <div class="form-group">
+          <label>DOB (ddmmyyyy) *</label>
+          <input id="sm-dob" type="text" placeholder="e.g. 05082008" maxlength="8" required>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select id="sm-cat"></select>
+        </div>
+        <div class="form-group">
+          <label>Batch</label>
+          <input id="sm-batch" type="text" placeholder="e.g. 2026 Batch" required>
+        </div>
+        <div class="form-group">
+          <label>Academic Session</label>
+          <select id="sm-session"></select>
+        </div>
+        <div class="form-group">
+          <label>Semester</label>
+          <select id="sm-sem"></select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="sm-status">
+            <option value="Active">Active</option>
+            <option value="Passed Out">Passed Out</option>
+            <option value="Dropped">Dropped</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <button type="submit" class="btn btn-primary" id="stu-save-btn">Save Student</button>
+        </div>
+      </form>
+      <div id="stu-modal-msg"></div>
+    </div>
+  </div>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const { CFG, esc, apiGet, apiPost, clearApiCache, populateSelect, readFileAsBase64, showToast, formatDateDisplay } = window.HPG;
+
+      const TOKEN_KEY = 'hpg_admin_token';
+      let token = sessionStorage.getItem(TOKEN_KEY) || '';
+      let parsedImportRows = [];
+      let studentsCache = [];
+      let batchesCache = [];
+      let currentSubsExport = null;
+
+      /* ---------------- Shared Admin POST Wrapper ---------------- */
+      async function adminCall(action, payload) {
+        const res = await apiPost(action, Object.assign({ token }, payload || {}));
+        if (res && res.unauthorized) {
+          handleLogout('Session expired. Please sign in again.');
+          throw new Error('Unauthorized');
+        }
+        return res;
+      }
+
+      function setMsg(id, text, type) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = text ? `<div class="alert alert-${type || 'info'}">${esc(text)}</div>` : '';
+      }
+
+      function todayStr() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      /* ---------------- Populate Shared Dropdowns & Datalists ---------------- */
+      populateSelect(document.getElementById('ec-session'), CFG.sessions, undefined, CFG.academicSession);
+      populateSelect(document.getElementById('ec-semester'), CFG.semesters, '-- Select --');
+      populateSelect(document.getElementById('ec-quad'), CFG.quadrants.map(q => ({ value: q.id, label: q.label })));
+      document.getElementById('ec-date').value = todayStr();
+
+      populateSelect(document.getElementById('res-sem'), CFG.semesters, 'General / All');
+      populateSelect(document.getElementById('qp-sem'), CFG.semesters, '-- Select --');
+      populateSelect(document.getElementById('qp-type'), CFG.paperTypes);
+      populateSelect(document.getElementById('qp-session'), CFG.sessions, 'Optional', CFG.academicSession);
+
+      populateSelect(document.getElementById('as-session'), CFG.sessions, undefined, CFG.academicSession);
+      populateSelect(document.getElementById('as-sem'), CFG.semesters, '-- Select --');
+
+      populateSelect(document.getElementById('imp-session'), CFG.sessions, undefined, CFG.academicSession);
+      populateSelect(document.getElementById('imp-sem'), CFG.semesters, undefined, '1st');
+      populateSelect(document.getElementById('pro-session'), CFG.sessions, undefined, CFG.academicSession);
+      populateSelect(document.getElementById('stu-filter-sem'), CFG.semesters, 'All Semesters');
+
+      populateSelect(document.getElementById('sm-cat'), CFG.studentCategories);
+      populateSelect(document.getElementById('sm-session'), CFG.sessions, undefined, CFG.academicSession);
+      populateSelect(document.getElementById('sm-sem'), CFG.semesters);
+
+      populateSelect(document.getElementById('pub-cat'), CFG.publicationCategories);
+
+      // Paper code & name suggestions
+      document.getElementById('paper-codes-list').innerHTML = (CFG.suggestedPapers || [])
+        .map(p => `<option value="${esc(p.code)}">${esc(p.name)} (${esc(p.semester)} Sem)</option>`).join('');
+      document.getElementById('paper-names-list').innerHTML = (CFG.suggestedPapers || [])
+        .map(p => `<option value="${esc(p.name)}">${esc(p.code)}</option>`).join('');
+
+      // Auto-fill Paper Name when selecting a suggested Paper Code
+      [['ec-code', 'ec-paper', 'ec-semester'], ['qp-code', 'qp-name', 'qp-sem'], ['as-code', 'as-paper', 'as-sem']].forEach(([cId, nId, sId]) => {
+        document.getElementById(cId).addEventListener('change', (e) => {
+          const hit = (CFG.suggestedPapers || []).find(p => p.code.toLowerCase() === e.target.value.trim().toLowerCase());
+          if (hit) {
+            if (!document.getElementById(nId).value) document.getElementById(nId).value = hit.name;
+            if (!document.getElementById(sId).value) document.getElementById(sId).value = hit.semester;
+          }
+        });
+      });
+
+      /* ---------------- Auth Flow ---------------- */
+      function showDashboard(mustChangeDefault) {
+        document.getElementById('login-view').style.display = 'none';
+        document.getElementById('dashboard-view').style.display = 'block';
+        document.getElementById('default-pass-alert').style.display = mustChangeDefault ? 'block' : 'none';
+        loadAllAdminData();
+      }
+
+      function handleLogout(msg) {
+        if (token) apiPost('adminLogout', { token }).catch(() => {});
+        token = '';
+        sessionStorage.removeItem(TOKEN_KEY);
+        document.getElementById('dashboard-view').style.display = 'none';
+        document.getElementById('login-view').style.display = 'block';
+        document.getElementById('login-pass').value = '';
+        if (msg) setMsg('login-msg', msg, 'warning');
+      }
+
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('login-btn');
+        btn.disabled = true;
+        btn.textContent = 'Signing in...';
+        setMsg('login-msg', '');
+        try {
+          const res = await apiPost('adminLogin', {
+            username: document.getElementById('login-user').value.trim(),
+            password: document.getElementById('login-pass').value
+          });
+          if (!res.ok) {
+            setMsg('login-msg', res.error || 'Login failed.', 'danger');
+            return;
+          }
+          token = res.token;
+          sessionStorage.setItem(TOKEN_KEY, token);
+          showDashboard(Boolean(res.mustChangeDefault));
+        } catch (err) {
+          setMsg('login-msg', err.message, 'danger');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In';
+        }
+      });
+
+      document.getElementById('logout-btn').addEventListener('click', () => handleLogout('Logged out cleanly.'));
+      document.getElementById('refresh-all-btn').addEventListener('click', () => {
+        clearApiCache();
+        loadAllAdminData();
+        showToast('Refreshed all lists', 'success');
+      });
+
+      /* ---------------- Tab Switching ---------------- */
+      document.querySelectorAll('#admin-tabs .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#admin-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById(btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      /* ---------------- Master Loader ---------------- */
+      async function loadAllAdminData() {
+        try {
+          const sum = await adminCall('adminDashboardSummary');
+          if (sum.ok && sum.counts) {
+            document.getElementById('st-econtent').textContent = sum.counts.econtent;
+            document.getElementById('st-resources').textContent = sum.counts.resources;
+            document.getElementById('st-papers').textContent = sum.counts.papers;
+            document.getElementById('st-students').textContent = sum.counts.students;
+            renderCvInfo(sum.cvUrl, sum.cvUpdatedAt);
+          }
+        } catch (e) { return; }
+
+        loadEContent();
+        loadResources();
+        loadPapers();
+        loadAssignments();
+        loadStudents();
+        loadPublications();
+        loadNotices();
+      }
+
+      /* ==================== 1. E-CONTENT ==================== */
+      async function loadEContent() {
+        const wrap = document.getElementById('ec-table-wrap');
+        try {
+          const res = await apiGet('getEContent', null, { bypassCache: true });
+          const items = (res.items || []).slice().reverse();
+          if (!items.length) { wrap.innerHTML = '<div class="empty-state">No E-Content items published yet.</div>'; return; }
+          wrap.innerHTML = `<div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Paper &amp; Sem</th><th>Module</th><th>Quad</th><th>Title</th><th>Date</th><th></th></tr></thead>
+            <tbody>${items.map(it => `<tr>
+              <td><strong>${esc(it.PaperCode)}</strong> ${esc(it.PaperName)}<div style="font-size:0.78rem;color:var(--text-muted);">${esc(it.Semester)} Sem · ${esc(it.AcademicSession)}</div></td>
+              <td>Mod ${esc(it.ModuleNo)}: ${esc(it.ModuleTitle)}</td>
+              <td><span class="badge">${esc(it.Quadrant)}</span></td>
+              <td><a href="${esc(it.URL)}" target="_blank" rel="noopener">${esc(it.Title)}</a> <span class="badge badge-neutral">${esc(it.ItemType)}</span></td>
+              <td style="white-space:nowrap;">${esc(formatDateDisplay(it.PublishedDate))}</td>
+              <td><button type="button" class="btn btn-ghost btn-sm ec-del" data-id="${esc(it.ID)}" style="color:var(--danger);">Delete</button></td>
+            </tr>`).join('')}</tbody></table></div>`;
+          wrap.querySelectorAll('.ec-del').forEach(btn => btn.addEventListener('click', async () => {
+            if (!confirm('Delete this E-Content item?')) return;
+            await adminCall('adminDeleteEContent', { id: btn.dataset.id });
+            clearApiCache();
+            showToast('Deleted E-Content item', 'success');
+            loadAllAdminData();
+          }));
+        } catch (err) { wrap.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+      }
+
+      document.getElementById('ec-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('ec-submit-btn');
+        btn.disabled = true; btn.textContent = 'Publishing...'; setMsg('ec-msg', '');
+        try {
+          const payload = {
+            session: document.getElementById('ec-session').value,
+            semester: document.getElementById('ec-semester').value,
+            paperCode: document.getElementById('ec-code').value.trim(),
+            paperName: document.getElementById('ec-paper').value.trim(),
+            moduleNo: document.getElementById('ec-modno').value.trim(),
+            moduleTitle: document.getElementById('ec-modtitle').value.trim(),
+            quadrant: document.getElementById('ec-quad').value,
+            itemType: document.getElementById('ec-type').value,
+            title: document.getElementById('ec-title').value.trim(),
+            url: document.getElementById('ec-url').value.trim(),
+            publishedDate: document.getElementById('ec-date').value || todayStr(),
+            notes: document.getElementById('ec-notes').value.trim()
+          };
+          const file = document.getElementById('ec-file').files[0];
+          if (file) Object.assign(payload, await readFileAsBase64(file));
+          if (!payload.url && !payload.fileBase64) throw new Error('Please paste a URL or upload a PDF/PPT file.');
+
+          const res = await adminCall('adminAddEContent', payload);
+          if (!res.ok) throw new Error(res.error);
+          clearApiCache();
+          showToast('E-Content item published!', 'success');
+          document.getElementById('ec-title').value = '';
+          document.getElementById('ec-url').value = '';
+          document.getElementById('ec-file').value = '';
+          document.getElementById('ec-notes').value = '';
+          loadAllAdminData();
+        } catch (err) { setMsg('ec-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; btn.textContent = 'Publish E-Content Item'; }
+      });
+
+      /* ==================== 2. LEARNING RESOURCES ==================== */
+      async function loadResources() {
+        const wrap = document.getElementById('res-table-wrap');
+        try {
+          const res = await apiGet('getLearningResources', null, { bypassCache: true });
+          const items = (res.items || []).slice().reverse();
+          if (!items.length) { wrap.innerHTML = '<div class="empty-state">No learning resources uploaded yet.</div>'; return; }
+          wrap.innerHTML = `<div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Category</th><th>Sem / Paper</th><th>Title</th><th>Size</th><th></th></tr></thead>
+            <tbody>${items.map(it => `<tr>
+              <td><span class="badge">${it.Category === 'EBook' ? 'E-Book' : 'Quick Note'}</span></td>
+              <td>${esc(it.Semester || 'All')} · ${esc(it.PaperName)}</td>
+              <td><a href="${esc(it.URL)}" target="_blank" rel="noopener">${esc(it.Title)}</a>${it.AuthorOrTag ? `<div style="font-size:0.78rem;color:var(--text-muted);">${esc(it.AuthorOrTag)}</div>` : ''}</td>
+              <td>${it.SizeMB ? esc(it.SizeMB) + ' MB' : 'Link'}</td>
+              <td><button type="button" class="btn btn-ghost btn-sm res-del" data-id="${esc(it.ID)}" style="color:var(--danger);">Delete</button></td>
+            </tr>`).join('')}</tbody></table></div>`;
+          wrap.querySelectorAll('.res-del').forEach(btn => btn.addEventListener('click', async () => {
+            if (!confirm('Delete this resource?')) return;
+            await adminCall('adminDeleteResource', { id: btn.dataset.id });
+            clearApiCache();
+            showToast('Deleted resource', 'success');
+            loadAllAdminData();
+          }));
+        } catch (err) { wrap.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+      }
+
+      document.getElementById('res-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('res-submit-btn');
+        btn.disabled = true; btn.textContent = 'Uploading...'; setMsg('res-msg', '');
+        try {
+          const payload = {
+            category: document.getElementById('res-cat').value,
+            semester: document.getElementById('res-sem').value,
+            paperName: document.getElementById('res-paper').value.trim(),
+            authorOrTag: document.getElementById('res-author').value.trim(),
+            title: document.getElementById('res-title').value.trim(),
+            url: document.getElementById('res-url').value.trim()
+          };
+          const file = document.getElementById('res-file').files[0];
+          if (file) Object.assign(payload, await readFileAsBase64(file));
+          if (!payload.url && !payload.fileBase64) throw new Error('Please upload a PDF or paste an external URL.');
+
+          const res = await adminCall('adminAddResource', payload);
+          if (!res.ok) throw new Error(res.error);
+          clearApiCache();
+          showToast('Resource uploaded!', 'success');
+          e.target.reset();
+          loadAllAdminData();
+        } catch (err) { setMsg('res-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; btn.textContent = 'Upload Resource'; }
+      });
+
+      /* ==================== 3. QUESTION PAPERS ==================== */
+      async function loadPapers() {
+        const wrap = document.getElementById('qp-table-wrap');
+        try {
+          const res = await apiGet('getQuestionPapers', null, { bypassCache: true });
+          const items = (res.items || []).slice().reverse();
+          if (!items.length) { wrap.innerHTML = '<div class="empty-state">No question papers uploaded yet.</div>'; return; }
+          wrap.innerHTML = `<div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Sem</th><th>Type</th><th>Paper</th><th>Year</th><th></th></tr></thead>
+            <tbody>${items.map(it => `<tr>
+              <td><span class="badge badge-neutral">${esc(it.Semester)}</span></td>
+              <td><span class="badge">${esc(it.PaperType)}</span></td>
+              <td><a href="${esc(it.URL)}" target="_blank" rel="noopener"><strong>${esc(it.PaperName)}</strong></a>${it.PaperCode ? ` <span style="color:var(--text-muted);">(${esc(it.PaperCode)})</span>` : ''}</td>
+              <td>${esc(it.ExamYear)}</td>
+              <td><button type="button" class="btn btn-ghost btn-sm qp-del" data-id="${esc(it.ID)}" style="color:var(--danger);">Delete</button></td>
+            </tr>`).join('')}</tbody></table></div>`;
+          wrap.querySelectorAll('.qp-del').forEach(btn => btn.addEventListener('click', async () => {
+            if (!confirm('Delete this question paper?')) return;
+            await adminCall('adminDeletePaper', { id: btn.dataset.id });
+            clearApiCache();
+            showToast('Deleted question paper', 'success');
+            loadAllAdminData();
+          }));
+        } catch (err) { wrap.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+      }
+
+      document.getElementById('qp-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('qp-submit-btn');
+        btn.disabled = true; btn.textContent = 'Uploading...'; setMsg('qp-msg', '');
+        try {
+          const payload = {
+            semester: document.getElementById('qp-sem').value,
+            paperType: document.getElementById('qp-type').value,
+            paperCode: document.getElementById('qp-code').value.trim(),
+            paperName: document.getElementById('qp-name').value.trim(),
+            examYear: document.getElementById('qp-year').value.trim(),
+            session: document.getElementById('qp-session').value,
+            url: document.getElementById('qp-url').value.trim()
+          };
+          const file = document.getElementById('qp-file').files[0];
+          if (file) Object.assign(payload, await readFileAsBase64(file));
+          if (!payload.url && !payload.fileBase64) throw new Error('Please upload a PDF or paste a link.');
+
+          const res = await adminCall('adminAddPaper', payload);
+          if (!res.ok) throw new Error(res.error);
+          clearApiCache();
+          showToast('Question paper uploaded!', 'success');
+          document.getElementById('qp-file').value = '';
+          document.getElementById('qp-url').value = '';
+          loadAllAdminData();
+        } catch (err) { setMsg('qp-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; btn.textContent = 'Upload Question Paper'; }
+      });
+
+      /* ==================== 4. ASSIGNMENTS & MATHJAX COMPOSER ==================== */
+      const asBody = document.getElementById('as-body');
+      const previewBox = document.getElementById('as-math-preview');
+      let previewTimer = null;
+
+      function updateMathPreview() {
+        const text = asBody.value;
+        if (!text.trim()) {
+          previewBox.innerHTML = '<span style="color:var(--text-muted);font-style:italic;">Type above to preview formatted equations...</span>';
+          return;
+        }
+        previewBox.innerHTML = esc(text).replace(/\n/g, '<br>');
+        if (window.MathJax && window.MathJax.typesetPromise) {
+          window.MathJax.typesetClear && window.MathJax.typesetClear([previewBox]);
+          window.MathJax.typesetPromise([previewBox]).catch(() => {});
+        }
+      }
+
+      asBody.addEventListener('input', () => {
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(updateMathPreview, 250);
+      });
+
+      document.querySelectorAll('#tex-toolbar .tex-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ins = btn.dataset.ins.replace(/\\n/g, '\n');
+          const start = asBody.selectionStart;
+          const end = asBody.selectionEnd;
+          asBody.value = asBody.value.slice(0, start) + ins + asBody.value.slice(end);
+          asBody.focus();
+          asBody.selectionStart = asBody.selectionEnd = start + ins.length;
+          updateMathPreview();
+        });
+      });
+
+      async function loadAssignments() {
+        const wrap = document.getElementById('as-table-wrap');
+        try {
+          const res = await apiGet('getAssignments', null, { bypassCache: true });
+          const items = (res.items || []).slice().reverse();
+          if (!items.length) { wrap.innerHTML = '<div class="empty-state">No assignments created yet.</div>'; return; }
+          wrap.innerHTML = `<div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Paper &amp; Sem</th><th>Assignment</th><th>Due / Mode</th><th>Status</th><th style="text-align:right;">Actions</th></tr></thead>
+            <tbody>${items.map(a => `<tr>
+              <td><strong>${esc(a.PaperCode)}</strong> ${esc(a.PaperName)}<div style="font-size:0.78rem;color:var(--text-muted);">${esc(a.Semester)} Sem · ${esc(a.AcademicSession)}</div></td>
+              <td><strong>#${esc(a.AssignNo)}:</strong> ${esc(a.Title)}</td>
+              <td>${a.DueDate ? esc(formatDateDisplay(a.DueDate)) : 'No deadline'}<div style="font-size:0.78rem;color:var(--text-muted);">${esc(a.AccessMode)}</div></td>
+              <td><span class="badge ${a.Status === 'Open' ? 'badge-success' : 'badge-danger'}">${esc(a.Status)}</span></td>
+              <td style="text-align:right;white-space:nowrap;">
+                <button type="button" class="btn btn-primary btn-sm as-view-subs" data-id="${esc(a.AssignmentID)}">Submissions</button>
+                <button type="button" class="btn btn-outline btn-sm as-toggle" data-id="${esc(a.AssignmentID)}" data-next="${a.Status === 'Open' ? 'Closed' : 'Open'}">${a.Status === 'Open' ? 'Close' : 'Reopen'}</button>
+                <button type="button" class="btn btn-ghost btn-sm as-del" data-id="${esc(a.AssignmentID)}" style="color:var(--danger);">Delete</button>
+              </td>
+            </tr>`).join('')}</tbody></table></div>`;
+
+          wrap.querySelectorAll('.as-view-subs').forEach(b => b.addEventListener('click', () => openSubmissionsPanel(b.dataset.id)));
+          wrap.querySelectorAll('.as-toggle').forEach(b => b.addEventListener('click', async () => {
+            await adminCall('adminUpdateAssignment', { assignmentId: b.dataset.id, status: b.dataset.next });
+            clearApiCache();
+            showToast('Assignment marked ' + b.dataset.next, 'success');
+            loadAssignments();
+          }));
+          wrap.querySelectorAll('.as-del').forEach(b => b.addEventListener('click', async () => {
+            if (!confirm('Delete this assignment? (Submitted student files stay safely in Drive.)')) return;
+            await adminCall('adminDeleteAssignment', { id: b.dataset.id });
+            clearApiCache();
+            showToast('Deleted assignment', 'success');
+            loadAllAdminData();
+          }));
+        } catch (err) { wrap.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+      }
+
+      document.getElementById('as-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('as-submit-btn');
+        btn.disabled = true; btn.textContent = 'Publishing...'; setMsg('as-msg', '');
+        try {
+          const payload = {
+            session: document.getElementById('as-session').value,
+            semester: document.getElementById('as-sem').value,
+            paperCode: document.getElementById('as-code').value.trim(),
+            paperName: document.getElementById('as-paper').value.trim(),
+            assignNo: document.getElementById('as-no').value.trim(),
+            title: document.getElementById('as-title').value.trim(),
+            dueDate: document.getElementById('as-due').value,
+            accessMode: document.getElementById('as-mode').value,
+            allowLate: document.getElementById('as-late').value === 'true',
+            bodyTex: asBody.value,
+            status: 'Open'
+          };
+          const file = document.getElementById('as-file').files[0];
+          if (file) Object.assign(payload, await readFileAsBase64(file));
+          if (!payload.bodyTex.trim() && !payload.fileBase64) throw new Error('Enter assignment questions or attach a question PDF.');
+
+          const res = await adminCall('adminCreateAssignment', payload);
+          if (!res.ok) throw new Error(res.error);
+          clearApiCache();
+          showToast('Assignment published!', 'success');
+          document.getElementById('as-title').value = '';
+          asBody.value = '';
+          document.getElementById('as-file').value = '';
+          updateMathPreview();
+          loadAllAdminData();
+        } catch (err) { setMsg('as-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; btn.textContent = 'Publish Assignment'; }
+      });
+
+      /* Submissions Viewer & Inline Grading */
+      document.getElementById('close-subs-btn').addEventListener('click', () => {
+        document.getElementById('submissions-panel').style.display = 'none';
+      });
+
+      async function openSubmissionsPanel(assignId) {
+        const panel = document.getElementById('submissions-panel');
+        const subWrap = document.getElementById('sub-table-wrap');
+        const missWrap = document.getElementById('missing-students-wrap');
+        panel.style.display = 'block';
+        subWrap.innerHTML = '<div class="loader"><span class="spinner"></span> Loading submissions...</div>';
+        missWrap.innerHTML = '';
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        try {
+          const res = await adminCall('adminGetSubmissions', { assignmentId: assignId });
+          if (!res.ok) throw new Error(res.error);
+          const a = res.assignment;
+          const subs = res.submissions || [];
+          const missing = res.missingStudents || [];
+          currentSubsExport = { assignment: a, submissions: subs, missing };
+
+          document.getElementById('sub-panel-title').textContent = `Submissions — ${a.PaperCode}: ${a.Title}`;
+          document.getElementById('sub-panel-meta').textContent =
+            `${subs.length} submitted · ${missing.length} pending in ${a.Semester} Semester roster`;
+
+          if (!subs.length) {
+            subWrap.innerHTML = '<div class="empty-state">No student submissions received yet.</div>';
+          } else {
+            subWrap.innerHTML = `<div class="table-wrap"><table class="data-table">
+              <thead><tr><th>Sl</th><th>Student</th><th>Enrollment / GU Roll</th><th>Submitted</th><th>File</th><th>Status</th><th>Marks</th></tr></thead>
+              <tbody>${subs.map(s => `<tr>
+                <td>${s.slNo}</td>
+                <td><strong>${esc(s.studentName)}</strong>${s.category ? `<div style="font-size:0.75rem;color:var(--text-muted);">${esc(s.category)}</div>` : ''}</td>
+                <td>${esc(s.enrollmentNo)}<div style="font-size:0.78rem;color:var(--text-muted);">${s.guRollNo ? 'Roll: ' + esc(s.guRollNo) : 'No GU Roll'}</div></td>
+                <td style="white-space:nowrap;">${esc(s.submittedAt)}<div style="font-size:0.75rem;">${s.isLate === 'Yes' ? '<span class="badge badge-warning">Late</span> ' : ''}Rev #${esc(s.revisionCount)}</div></td>
+                <td><a class="btn btn-outline btn-sm" href="${esc(s.fileUrl)}" target="_blank" rel="noopener">Open ↗</a></td>
+                <td>
+                  <select class="inline-input grade-status" data-sub="${esc(s.subId)}">
+                    <option value="Not Checked" ${s.status === 'Not Checked' ? 'selected' : ''}>Not Checked</option>
+                    <option value="Resubmitted" ${s.status === 'Resubmitted' ? 'selected' : ''}>Resubmitted</option>
+                    <option value="Checked" ${s.status === 'Checked' ? 'selected' : ''}>Checked</option>
+                  </select>
+                </td>
+                <td>
+                  <input class="inline-input grade-marks" data-sub="${esc(s.subId)}" type="text" style="width:72px;" value="${esc(s.marks)}" placeholder="—">
+                </td>
+              </tr>`).join('')}</tbody></table></div>`;
+
+            subWrap.querySelectorAll('.grade-status').forEach(sel => sel.addEventListener('change', async () => {
+              await adminCall('adminGradeSubmission', { subId: sel.dataset.sub, status: sel.value });
+              showToast('Status saved', 'success');
+            }));
+            subWrap.querySelectorAll('.grade-marks').forEach(inp => inp.addEventListener('change', async () => {
+              await adminCall('adminGradeSubmission', { subId: inp.dataset.sub, marks: inp.value.trim(), status: 'Checked' });
+              const rowSel = inp.closest('tr').querySelector('.grade-status');
+              if (rowSel) rowSel.value = 'Checked';
+              showToast('Marks saved', 'success');
+            }));
+          }
+
+          if (missing.length) {
+            missWrap.innerHTML = `
+              <h4 style="margin:0 0 8px;font-size:0.95rem;color:var(--warning);">Not Yet Submitted (${missing.length} Active ${esc(a.Semester)} Sem Students)</h4>
+              <div class="table-wrap"><table class="data-table">
+                <thead><tr><th>Enrollment No.</th><th>Name</th><th>GU Roll No.</th><th>Category</th><th>Batch</th></tr></thead>
+                <tbody>${missing.map(m => `<tr>
+                  <td>${esc(m.enrollmentNo)}</td><td>${esc(m.name)}</td><td>${esc(m.guRollNo || '—')}</td><td>${esc(m.category)}</td><td>${esc(m.batch)}</td>
+                </tr>`).join('')}</tbody></table></div>`;
+          }
+        } catch (err) { subWrap.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+      }
+
+      document.getElementById('export-subs-csv').addEventListener('click', () => {
+        if (!currentSubsExport) return;
+        const { assignment, submissions } = currentSubsExport;
+        const header = ['Sl No', 'Receipt ID', 'Enrollment No', 'GU Roll No', 'Student Name', 'Category', 'Submitted At', 'Late', 'Revision', 'Status', 'Marks', 'File URL'];
+        const rows = submissions.map(s => [s.slNo, s.subId, s.enrollmentNo, s.guRollNo, s.studentName, s.category, s.submittedAt, s.isLate, s.revisionCount, s.status, s.marks, s.fileUrl]);
+        const csv = [header].concat(rows).map(r => r.map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${assignment.PaperCode || 'Assignment'}_A${assignment.AssignNo || '1'}_Submissions.csv`;
+        a.click();
+      });
+
+      /* ==================== 5. STUDENTS (EXCEL TEMPLATE, IMPORT, PROMOTE, EDIT) ==================== */
+
+      // Download Blank Excel Template (.xlsx)
+      document.getElementById('dl-template-btn').addEventListener('click', () => {
+        if (typeof XLSX === 'undefined') { showToast('Excel library still loading, try again in a second.', 'danger'); return; }
+        const wb = XLSX.utils.book_new();
+        const wsData = [
+          ['Enrollment No', 'Name', 'DOB', 'Category', 'GU Roll No'],
+          ['260100101', 'Example Student (Delete this row)', '05082008', 'Major', '']
+        ];
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        ws['!cols'] = [{ wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
+        // Force Text format on template cells
+        ['A2', 'B2', 'C2', 'D2', 'E2'].forEach(ref => { if (ws[ref]) ws[ref].t = 's'; });
+        XLSX.utils.book_append_sheet(wb, ws, 'Students');
+
+        const info = XLSX.utils.aoa_to_sheet([
+          ['HPG Physics Hub — Student Import Template Instructions'],
+          ['1. Do not rename the 5 column headers in the "Students" sheet.'],
+          ['2. Delete the example row before importing.'],
+          ['3. DOB format: ddmmyyyy (e.g., 05082008). Standard dd/mm/yyyy or Excel dates are also auto-converted.'],
+          ['4. Category values: Major, Minor, MDC, or Lateral.'],
+          ['5. GU Roll No is optional at admission; leave blank and edit later from the Students tab.']
+        ]);
+        info['!cols'] = [{ wch: 80 }];
+        XLSX.utils.book_append_sheet(wb, info, 'Instructions');
+
+        XLSX.writeFile(wb, 'HPG_Physics_Student_Template.xlsx');
+      });
+
+      // Normalize DOB from Excel serial numbers, dd/mm/yyyy, yyyy-mm-dd, or 7/8 digit text
+      function normalizeExcelDob(val) {
+        if (val === null || val === undefined || val === '') return '';
+        const pad2 = n => String(n).padStart(2, '0');
+        let d = 0, m = 0, y = 0;
+
+        if (typeof val === 'number' && val > 15000 && val < 60000 && typeof XLSX !== 'undefined') {
+          const parsed = XLSX.SSF.parse_date_code(val);
+          if (parsed && parsed.y) { d = parsed.d; m = parsed.m; y = parsed.y; }
+        } else {
+          const s = String(val).trim();
+          let mIso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+          let mDmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+          if (mIso) { y = +mIso[1]; m = +mIso[2]; d = +mIso[3]; }
+          else if (mDmy) { d = +mDmy[1]; m = +mDmy[2]; y = +mDmy[3]; }
+          else {
+            let digits = s.replace(/\D/g, '');
+            if (digits.length === 7) digits = '0' + digits;
+            if (digits.length === 8) {
+              d = +digits.slice(0, 2); m = +digits.slice(2, 4); y = +digits.slice(4, 8);
+            }
+          }
+        }
+        if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1950 && y <= 2025) {
+          return pad2(d) + pad2(m) + String(y);
+        }
+        return '';
+      }
+
+      document.getElementById('imp-file').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        const preview = document.getElementById('imp-preview-wrap');
+        const confirmBtn = document.getElementById('imp-confirm-btn');
+        parsedImportRows = [];
+        confirmBtn.style.display = 'none';
+        setMsg('imp-msg', '');
+        if (!file) { preview.innerHTML = ''; return; }
+
+        try {
+          if (typeof XLSX === 'undefined') throw new Error('Excel parser still loading. Please try again.');
+          const ab = await file.arrayBuffer();
+          const wb = XLSX.read(ab, { type: 'array', cellDates: false });
+          const sheetName = wb.SheetNames.find(n => n.toLowerCase() === 'students') || wb.SheetNames[0];
+          const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '', raw: true });
+          if (!rawRows.length) throw new Error('The uploaded sheet has no data rows.');
+
+          const normKey = k => String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const pick = (obj, candidates) => {
+            const keys = Object.keys(obj);
+            for (const c of candidates) {
+              const hit = keys.find(k => normKey(k) === c);
+              if (hit !== undefined) return obj[hit];
+            }
+            return '';
+          };
+
+          const previewRows = rawRows.map((r, idx) => {
+            const enrollmentNo = String(pick(r, ['enrollmentno', 'enrollmentnumber', 'enrollment', 'regno', 'registrationno'])).trim();
+            const name = String(pick(r, ['name', 'studentname', 'fullname'])).trim();
+            const rawDob = pick(r, ['dob', 'dateofbirth', 'birthdate']);
+            const dob = normalizeExcelDob(rawDob);
+            const category = String(pick(r, ['category', 'course', 'type', 'stream']) || 'Major').trim();
+            const guRollNo = String(pick(r, ['gurollno', 'rollno', 'rollnumber', 'universityrollno'])).trim();
+            const issues = [];
+            if (!enrollmentNo) issues.push('Missing Enrollment No');
+            if (!name) issues.push('Missing Name');
+            if (!dob) issues.push(`Invalid DOB (${rawDob || 'blank'})`);
+            return { rowNum: idx + 2, enrollmentNo, name, dob, category, guRollNo, valid: issues.length === 0, issues };
+          });
+
+          const validRows = previewRows.filter(r => r.valid);
+          parsedImportRows = validRows;
+
+          preview.innerHTML = `
+            <div style="font-size:0.84rem;margin-bottom:8px;">
+              Found <strong>${previewRows.length}</strong> rows:
+              <span class="badge badge-success">${validRows.length} valid</span>
+              ${previewRows.length - validRows.length > 0 ? `<span class="badge badge-danger">${previewRows.length - validRows.length} invalid</span>` : ''}
+            </div>
+            <div class="table-wrap" style="max-height:220px;overflow-y:auto;">
+              <table class="data-table">
+                <thead><tr><th>Row</th><th>Enrollment</th><th>Name</th><th>DOB</th><th>Cat</th><th>Status</th></tr></thead>
+                <tbody>${previewRows.map(r => `<tr>
+                  <td>${r.rowNum}</td><td>${esc(r.enrollmentNo)}</td><td>${esc(r.name)}</td><td><code>${esc(r.dob || '—')}</code></td><td>${esc(r.category)}</td>
+                  <td>${r.valid ? '<span class="badge badge-success">OK</span>' : `<span class="badge badge-danger">${esc(r.issues.join(', '))}</span>`}</td>
+                </tr>`).join('')}</tbody>
+              </table>
+            </div>`;
+          if (validRows.length) {
+            confirmBtn.textContent = `Import ${validRows.length} Valid Student(s)`;
+            confirmBtn.style.display = 'inline-flex';
+          }
+        } catch (err) {
+          preview.innerHTML = '';
+          setMsg('imp-msg', err.message, 'danger');
+        }
+      });
+
+      document.getElementById('imp-confirm-btn').addEventListener('click', async () => {
+        const batch = document.getElementById('imp-batch').value.trim();
+        const session = document.getElementById('imp-session').value;
+        const semester = document.getElementById('imp-sem').value;
+        if (!batch) { setMsg('imp-msg', 'Please enter a Batch label (e.g. 2026 Batch).', 'danger'); return; }
+        if (!parsedImportRows.length) return;
+
+        const btn = document.getElementById('imp-confirm-btn');
+        btn.disabled = true; btn.textContent = 'Importing...'; setMsg('imp-msg', '');
+        try {
+          const res = await adminCall('adminImportStudents', { batch, session, semester, rows: parsedImportRows });
+          if (!res.ok) throw new Error(res.error);
+          setMsg('imp-msg', `Import complete: ${res.added} added, ${res.updated} updated, ${res.skipped} skipped.`, 'success');
+          document.getElementById('imp-file').value = '';
+          document.getElementById('imp-preview-wrap').innerHTML = '';
+          btn.style.display = 'none';
+          parsedImportRows = [];
+          loadAllAdminData();
+        } catch (err) { setMsg('imp-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; }
+      });
+
+      /* Load & Render Student Roster + Batch Promotion Checklist */
+      async function loadStudents() {
+        const wrap = document.getElementById('stu-table-wrap');
+        try {
+          const res = await adminCall('adminGetStudents', {});
+          if (!res.ok) throw new Error(res.error);
+          studentsCache = res.items || [];
+          batchesCache = res.batches || [];
+
+          populateSelect(document.getElementById('stu-filter-batch'), batchesCache, 'All Batches', document.getElementById('stu-filter-batch').value);
+          populateSelect(document.getElementById('pro-batch'), batchesCache, '-- Select Batch --', document.getElementById('pro-batch').value);
+          renderStudentTable();
+          renderPromoteChecklist();
+        } catch (err) { wrap.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+      }
+
+      function renderStudentTable() {
+        const wrap = document.getElementById('stu-table-wrap');
+        const fb = document.getElementById('stu-filter-batch').value;
+        const fs = document.getElementById('stu-filter-sem').value;
+        const fst = document.getElementById('stu-filter-status').value;
+        const q = (document.getElementById('stu-search').value || '').trim().toLowerCase();
+
+        const filtered = studentsCache.filter(s => {
+          if (fb && s.Batch !== fb) return false;
+          if (fs && s.Semester !== fs) return false;
+          if (fst && s.Status !== fst) return false;
+          if (q) {
+            const hay = `${s.EnrollmentNo} ${s.Name} ${s.GURollNo} ${s.Batch} ${s.Category}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          wrap.innerHTML = '<div class="empty-state">No students match the selected filter.</div>';
+          return;
+        }
+        wrap.innerHTML = `<div class="table-wrap"><table class="data-table">
+          <thead><tr><th>Enrollment No.</th><th>Name</th><th>GU Roll No.</th><th>DOB</th><th>Batch / Sem</th><th>Cat</th><th>Status</th><th></th></tr></thead>
+          <tbody>${filtered.map(s => `<tr>
+            <td><code>${esc(s.EnrollmentNo)}</code></td>
+            <td><strong>${esc(s.Name)}</strong></td>
+            <td>${s.GURollNo ? `<code>${esc(s.GURollNo)}</code>` : '<span style="color:var(--text-muted);">—</span>'}</td>
+            <td><code>${esc(s.DOB)}</code></td>
+            <td>${esc(s.Batch)}<div style="font-size:0.78rem;color:var(--text-muted);">${esc(s.Semester)} Sem · ${esc(s.AcademicSession)}</div></td>
+            <td><span class="badge badge-neutral">${esc(s.Category)}</span></td>
+            <td><span class="badge ${s.Status === 'Active' ? 'badge-success' : 'badge-neutral'}">${esc(s.Status)}</span></td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-outline btn-sm stu-edit-btn" data-enr="${esc(s.EnrollmentNo)}">Edit</button>
+              <button type="button" class="btn btn-ghost btn-sm stu-del-btn" data-enr="${esc(s.EnrollmentNo)}" style="color:var(--danger);">Del</button>
+            </td>
+          </tr>`).join('')}</tbody></table></div>`;
+
+        wrap.querySelectorAll('.stu-edit-btn').forEach(btn => btn.addEventListener('click', () => {
+          const s = studentsCache.find(x => x.EnrollmentNo === btn.dataset.enr);
+          if (s) openStudentModal(s);
+        }));
+        wrap.querySelectorAll('.stu-del-btn').forEach(btn => btn.addEventListener('click', async () => {
+          if (!confirm(`Remove student ${btn.dataset.enr} from the roster?`)) return;
+          await adminCall('adminDeleteStudent', { enrollmentNo: btn.dataset.enr });
+          showToast('Student removed', 'success');
+          loadAllAdminData();
+        }));
+      }
+
+      ['stu-filter-batch', 'stu-filter-sem', 'stu-filter-status'].forEach(id =>
+        document.getElementById(id).addEventListener('change', renderStudentTable));
+      document.getElementById('stu-search').addEventListener('input', renderStudentTable);
+
+      /* Batch Promotion Checklist */
+      function renderPromoteChecklist() {
+        const batch = document.getElementById('pro-batch').value;
+        const box = document.getElementById('pro-checklist-wrap');
+        const btn = document.getElementById('pro-submit-btn');
+        if (!batch) { box.innerHTML = ''; btn.disabled = true; return; }
+
+        const active = studentsCache.filter(s => s.Batch === batch && s.Status === 'Active');
+        if (!active.length) {
+          box.innerHTML = '<div class="alert alert-info">No active students left in this batch.</div>';
+          btn.disabled = true;
+          return;
+        }
+        box.innerHTML = `
+          <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:6px;">
+            Active students in <strong>${esc(batch)}</strong> (${active.length}): uncheck any dropout before promoting.
+          </div>
+          <div class="checklist-box">
+            ${active.map(s => `<label style="display:flex;align-items:center;gap:6px;font-weight:500;cursor:pointer;">
+              <input type="checkbox" class="pro-chk" value="${esc(s.EnrollmentNo)}" checked>
+              <span>${esc(s.Name)} <small style="color:var(--text-muted);">(${esc(s.Semester)} · ${esc(s.EnrollmentNo)})</small></span>
+            </label>`).join('')}
+          </div>`;
+        btn.disabled = false;
+      }
+
+      document.getElementById('pro-batch').addEventListener('change', renderPromoteChecklist);
+
+      document.getElementById('pro-submit-btn').addEventListener('click', async () => {
+        const batch = document.getElementById('pro-batch').value;
+        const targetVal = document.getElementById('pro-target').value;
+        const targetSession = document.getElementById('pro-session').value;
+        const selected = Array.from(document.querySelectorAll('.pro-chk:checked')).map(c => c.value);
+        if (!selected.length) { setMsg('pro-msg', 'Select at least one student to promote.', 'danger'); return; }
+        const label = targetVal === 'PASSED_OUT' ? 'Passed Out' : `${targetVal} Semester (${targetSession})`;
+        if (!confirm(`Promote ${selected.length} student(s) of ${batch} to ${label}?`)) return;
+
+        const btn = document.getElementById('pro-submit-btn');
+        btn.disabled = true; btn.textContent = 'Promoting...'; setMsg('pro-msg', '');
+        try {
+          const res = await adminCall('adminPromoteBatch', {
+            batch,
+            targetSession,
+            targetSemester: targetVal === 'PASSED_OUT' ? '' : targetVal,
+            markPassedOut: targetVal === 'PASSED_OUT',
+            enrollmentNos: selected
+          });
+          if (!res.ok) throw new Error(res.error);
+          setMsg('pro-msg', `Promoted ${res.promotedCount} student(s) successfully.`, 'success');
+          loadStudents();
+        } catch (err) { setMsg('pro-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; btn.textContent = 'Promote Selected Students'; }
+      });
+
+      /* Individual Student Add/Edit Modal */
+      const stuModal = document.getElementById('student-modal');
+      function openStudentModal(s) {
+        setMsg('stu-modal-msg', '');
+        document.getElementById('stu-modal-title').textContent = s ? 'Edit Student Record' : 'Add New Student';
+        document.getElementById('sm-orig-enr').value = s ? s.EnrollmentNo : '';
+        document.getElementById('sm-enr').value = s ? s.EnrollmentNo : '';
+        document.getElementById('sm-roll').value = s ? (s.GURollNo || '') : '';
+        document.getElementById('sm-name').value = s ? s.Name : '';
+        document.getElementById('sm-dob').value = s ? s.DOB : '';
+        document.getElementById('sm-cat').value = s ? (s.Category || 'Major') : 'Major';
+        document.getElementById('sm-batch').value = s ? (s.Batch || '') : (batchesCache[batchesCache.length - 1] || '2026 Batch');
+        document.getElementById('sm-session').value = s ? (s.AcademicSession || CFG.academicSession) : CFG.academicSession;
+        document.getElementById('sm-sem').value = s ? (s.Semester || '1st') : '1st';
+        document.getElementById('sm-status').value = s ? (s.Status || 'Active') : 'Active';
+        stuModal.classList.add('open');
+      }
+
+      document.getElementById('add-student-btn').addEventListener('click', () => openStudentModal(null));
+      document.getElementById('stu-modal-close').addEventListener('click', () => stuModal.classList.remove('open'));
+      stuModal.addEventListener('click', (e) => { if (e.target === stuModal) stuModal.classList.remove('open'); });
+
+      document.getElementById('stu-edit-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('stu-save-btn');
+        btn.disabled = true; btn.textContent = 'Saving...'; setMsg('stu-modal-msg', '');
+        try {
+          const res = await adminCall('adminSaveStudent', {
+            originalEnrollmentNo: document.getElementById('sm-orig-enr').value,
+            enrollmentNo: document.getElementById('sm-enr').value.trim(),
+            guRollNo: document.getElementById('sm-roll').value.trim(),
+            name: document.getElementById('sm-name').value.trim(),
+            dob: document.getElementById('sm-dob').value.trim(),
+            category: document.getElementById('sm-cat').value,
+            batch: document.getElementById('sm-batch').value.trim(),
+            session: document.getElementById('sm-session').value,
+            semester: document.getElementById('sm-sem').value,
+            status: document.getElementById('sm-status').value
+          });
+          if (!res.ok) throw new Error(res.error);
+          stuModal.classList.remove('open');
+          showToast('Student record saved!', 'success');
+          loadAllAdminData();
+        } catch (err) { setMsg('stu-modal-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; btn.textContent = 'Save Student'; }
+      });
+
+      /* ==================== 6. PUBLICATIONS ==================== */
+      let pubsCache = [];
+      async function loadPublications() {
+        const wrap = document.getElementById('pub-table-wrap');
+        try {
+          const res = await apiGet('getPublications', null, { bypassCache: true });
+          pubsCache = res.items || [];
+          if (!pubsCache.length) { wrap.innerHTML = '<div class="empty-state">No publications yet.</div>'; return; }
+          wrap.innerHTML = `<div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Category</th><th>Year</th><th>Title &amp; Venue</th><th style="text-align:right;">Actions</th></tr></thead>
+            <tbody>${pubsCache.map(p => `<tr>
+              <td><span class="badge">${esc(p.Category)}</span></td>
+              <td>${esc(p.Year)}</td>
+              <td><strong>${esc(p.Title)}</strong><div style="font-size:0.8rem;color:var(--text-muted);">${esc(p.Authors)} · <em>${esc(p.Venue)}</em></div></td>
+              <td style="text-align:right;white-space:nowrap;">
+                <button type="button" class="btn btn-outline btn-sm pub-edit" data-id="${esc(p.ID)}">Edit</button>
+                <button type="button" class="btn btn-ghost btn-sm pub-del" data-id="${esc(p.ID)}" style="color:var(--danger);">Del</button>
+              </td>
+            </tr>`).join('')}</tbody></table></div>`;
+
+          wrap.querySelectorAll('.pub-edit').forEach(btn => btn.addEventListener('click', () => {
+            const p = pubsCache.find(x => x.ID === btn.dataset.id);
+            if (!p) return;
+            document.getElementById('pub-edit-id').value = p.ID;
+            document.getElementById('pub-cat').value = p.Category;
+            document.getElementById('pub-year').value = p.Year;
+            document.getElementById('pub-title').value = p.Title;
+            document.getElementById('pub-authors').value = p.Authors;
+            document.getElementById('pub-venue').value = p.Venue;
+            document.getElementById('pub-link').value = p.Link || '';
+            document.getElementById('pub-notes').value = p.Notes || '';
+            document.getElementById('pub-form-heading').textContent = 'Edit Publication';
+            document.getElementById('pub-submit-btn').textContent = 'Save Changes';
+            document.getElementById('pub-cancel-edit').style.display = 'inline-flex';
+            document.getElementById('pub-form').scrollIntoView({ behavior: 'smooth' });
+          }));
+          wrap.querySelectorAll('.pub-del').forEach(btn => btn.addEventListener('click', async () => {
+            if (!confirm('Delete this publication entry?')) return;
+            await adminCall('adminDeletePublication', { id: btn.dataset.id });
+            clearApiCache();
+            showToast('Deleted publication', 'success');
+            loadPublications();
+          }));
+        } catch (err) { wrap.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+      }
+
+      function resetPubForm() {
+        document.getElementById('pub-form').reset();
+        document.getElementById('pub-edit-id').value = '';
+        document.getElementById('pub-form-heading').textContent = 'Add Publication / Presentation';
+        document.getElementById('pub-submit-btn').textContent = 'Add Publication';
+        document.getElementById('pub-cancel-edit').style.display = 'none';
+      }
+      document.getElementById('pub-cancel-edit').addEventListener('click', resetPubForm);
+
+      document.getElementById('pub-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('pub-submit-btn');
+        const editId = document.getElementById('pub-edit-id').value;
+        btn.disabled = true; setMsg('pub-msg', '');
+        try {
+          const payload = {
+            id: editId,
+            category: document.getElementById('pub-cat').value,
+            year: document.getElementById('pub-year').value.trim(),
+            title: document.getElementById('pub-title').value.trim(),
+            authors: document.getElementById('pub-authors').value.trim(),
+            venue: document.getElementById('pub-venue').value.trim(),
+            link: document.getElementById('pub-link').value.trim(),
+            notes: document.getElementById('pub-notes').value.trim()
+          };
+          const res = await adminCall(editId ? 'adminUpdatePublication' : 'adminAddPublication', payload);
+          if (!res.ok) throw new Error(res.error);
+          clearApiCache();
+          showToast(editId ? 'Publication updated!' : 'Publication added!', 'success');
+          resetPubForm();
+          loadPublications();
+        } catch (err) { setMsg('pub-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; }
+      });
+
+      /* ==================== 7. NOTICES, CV & PASSWORD ==================== */
+      async function loadNotices() {
+        const wrap = document.getElementById('ntc-list-wrap');
+        try {
+          const res = await adminCall('adminGetAllNotices');
+          const items = (res.items || []).slice().reverse();
+          if (!items.length) { wrap.innerHTML = '<div class="form-hint">No notices posted yet.</div>'; return; }
+          wrap.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">` + items.map(n => {
+            const active = String(n.Active).toLowerCase() === 'true';
+            return `<div class="resource-row">
+              <div>
+                <div class="resource-row-title">${esc(n.Title)}</div>
+                <div class="resource-row-meta">${esc(formatDateDisplay(n.Date))} · ${active ? '<span style="color:var(--success);font-weight:600;">Visible</span>' : 'Hidden'}</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm ntc-tog" data-id="${esc(n.ID)}">${active ? 'Hide' : 'Show'}</button>
+                <button type="button" class="btn btn-ghost btn-sm ntc-del" data-id="${esc(n.ID)}" style="color:var(--danger);">Del</button>
+              </div>
+            </div>`;
+          }).join('') + `</div>`;
+          wrap.querySelectorAll('.ntc-tog').forEach(b => b.addEventListener('click', async () => {
+            await adminCall('adminToggleNotice', { id: b.dataset.id });
+            clearApiCache();
+            loadNotices();
+          }));
+          wrap.querySelectorAll('.ntc-del').forEach(b => b.addEventListener('click', async () => {
+            if (!confirm('Delete this notice?')) return;
+            await adminCall('adminDeleteNotice', { id: b.dataset.id });
+            clearApiCache();
+            loadNotices();
+          }));
+        } catch (err) { wrap.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+      }
+
+      document.getElementById('ntc-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('ntc-submit-btn');
+        btn.disabled = true; setMsg('ntc-msg', '');
+        try {
+          const res = await adminCall('adminAddNotice', {
+            date: todayStr(),
+            title: document.getElementById('ntc-title').value.trim(),
+            body: document.getElementById('ntc-body').value.trim(),
+            linkUrl: document.getElementById('ntc-link').value.trim()
+          });
+          if (!res.ok) throw new Error(res.error);
+          clearApiCache();
+          showToast('Notice published!', 'success');
+          e.target.reset();
+          loadNotices();
+        } catch (err) { setMsg('ntc-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; }
+      });
+
+      function renderCvInfo(cvUrl, updatedAt) {
+        const el = document.getElementById('cv-current-info');
+        el.innerHTML = cvUrl
+          ? `Current CV: <a href="${esc(cvUrl)}" target="_blank" rel="noopener">View Uploaded PDF ↗</a> ${updatedAt ? `(Updated ${esc(updatedAt)})` : ''}`
+          : `<span style="color:var(--text-muted);">No Public CV uploaded yet.</span>`;
+      }
+
+      document.getElementById('cv-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = document.getElementById('cv-file').files[0];
+        if (!file) return;
+        const btn = document.getElementById('cv-submit-btn');
+        btn.disabled = true; btn.textContent = 'Uploading CV...'; setMsg('cv-msg', '');
+        try {
+          const f = await readFileAsBase64(file);
+          const res = await adminCall('adminUploadCV', { fileBase64: f.fileBase64 });
+          if (!res.ok) throw new Error(res.error);
+          clearApiCache();
+          renderCvInfo(res.cvUrl, res.cvUpdatedAt);
+          document.getElementById('cv-file').value = '';
+          setMsg('cv-msg', 'Public CV updated successfully!', 'success');
+        } catch (err) { setMsg('cv-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; btn.textContent = 'Upload & Replace Public CV'; }
+      });
+
+      document.getElementById('pw-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cur = document.getElementById('pw-cur').value;
+        const nw = document.getElementById('pw-new').value;
+        const cnf = document.getElementById('pw-cnf').value;
+        if (nw !== cnf) { setMsg('pw-msg', 'New passwords do not match.', 'danger'); return; }
+        const btn = document.getElementById('pw-submit-btn');
+        btn.disabled = true; setMsg('pw-msg', '');
+        try {
+          const res = await adminCall('adminChangePassword', { currentPassword: cur, newPassword: nw });
+          if (!res.ok) throw new Error(res.error);
+          document.getElementById('default-pass-alert').style.display = 'none';
+          e.target.reset();
+          setMsg('pw-msg', 'Password changed successfully!', 'success');
+        } catch (err) { setMsg('pw-msg', err.message, 'danger'); }
+        finally { btn.disabled = false; }
+      });
+
+      /* ---------------- Restore Existing Session If Active ---------------- */
+      if (token) showDashboard(false);
+    });
+  </script>
+</body>
+</html>
