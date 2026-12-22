@@ -9,7 +9,6 @@ window.SITE_CONFIG = {
 
   // Portal Branding
   siteName: 'HPG Physics Hub',
-  shortMark: 'HPG',
   subtitle: 'Physics Resource Portal by Dr. Hari Prasad Goutam',
   tagline: 'Structured FYUGP E-Content, Quick Exam Notes, Previous Year Papers & Online Assignments — aligned with NEP 2020 and Gauhati University.',
   academicSession: '2026-27',
@@ -81,44 +80,12 @@ window.SITE_CONFIG = {
     { id: 'assignments',        label: 'Assignments',        href: 'assignments.html' }
   ],
 
-  // Homepage Feature Cards
-  homeCards: [
-    {
-      title: 'E-Content (4-Quadrant)',
-      badge: 'FYUGP Modules',
-      desc: 'Structured module-wise e-tutorials (YouTube), notes, web resources, and self-assessments aligned with UGC guidelines.',
-      href: 'e-content.html',
-      cta: 'Explore Modules'
-    },
-    {
-      title: 'Learning Resources',
-      badge: 'Notes & E-Books',
-      desc: 'Concise exam-oriented quick notes and reference e-books organized by semester and paper for fast revision.',
-      href: 'learning-resources.html',
-      cta: 'Browse Resources'
-    },
-    {
-      title: 'Question Papers',
-      badge: 'Past Exams',
-      desc: 'Semester-wise Gauhati University previous year question papers for Physics Major, Minor, and MDC papers.',
-      href: 'previous-papers.html',
-      cta: 'View Archive'
-    },
-    {
-      title: 'Assignments',
-      badge: 'Submit Online',
-      desc: 'View assignment questions with formatted equations, upload your submission securely, and check grading status.',
-      href: 'assignments.html',
-      cta: 'Open Portal'
-    }
-  ],
-
   // External Academic Quick Links
   quickLinks: [
-    { label: 'HyperPhysics',                url: 'https://hyperphysics.gsu.edu' },
-    { label: 'NPTEL Physics',               url: 'https://nptel.ac.in' },
+    { label: 'HyperPhysics',                 url: 'https://hyperphysics.gsu.edu' },
+    { label: 'NPTEL Physics',                url: 'https://nptel.ac.in' },
     { label: 'PhET Interactive Simulations', url: 'https://phet.colorado.edu' },
-    { label: 'Wolfram Alpha',               url: 'https://www.wolframalpha.com' }
+    { label: 'Wolfram Alpha',                url: 'https://www.wolframalpha.com' }
   ],
 
   // Shared Dropdown Options (used across public filters & admin.html)
