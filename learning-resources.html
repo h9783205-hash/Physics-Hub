@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learning Resources — HPG Physics Hub</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="config.js"></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body data-page="learning-resources">
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <span class="page-eyebrow">Exam Preparation &amp; Reference Library</span>
+      <h1>Learning Resources</h1>
+      <p>Concise exam-focused quick notes and recommended Physics e-books organized by semester and paper.</p>
+    </div>
+  </section>
+
+  <main class="page-main">
+    <div class="container">
+
+      <!-- Category Sub-Tabs -->
+      <div class="tabs" id="lr-tabs">
+        <button type="button" class="tab-btn active" data-cat="QuickNote">Quick Exam Notes <span id="cnt-note"></span></button>
+        <button type="button" class="tab-btn" data-cat="EBook">E-Books &amp; Reference Material <span id="cnt-ebook"></span></button>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <select id="lr-semester"><option value="">All Semesters</option></select>
+        <input type="search" id="lr-search" class="search-input" placeholder="Search by title, paper, or author...">
+      </div>
+
+      <div id="lr-list">
+        <div class="loader"><span class="spinner"></span> Loading learning resources...</div>
+      </div>
+
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const { CFG, esc, apiGet, populateSelect, extractDriveId, driveDownloadUrl, openPreviewModal, formatDateDisplay } = window.HPG;
+
+      let allItems = [];
+      let activeCat = 'QuickNote';
+
+      const semSel = document.getElementById('lr-semester');
+      const searchIn = document.getElementById('lr-search');
+      const listEl = document.getElementById('lr-list');
+
+      populateSelect(semSel, CFG.semesters, 'All Semesters');
+
+      document.querySelectorAll('#lr-tabs .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#lr-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeCat = btn.dataset.cat;
+          render();
+        });
+      });
+
+      semSel.addEventListener('change', render);
+      searchIn.addEventListener('input', render);
+
+      function render() {
+        const sem = semSel.value;
+        const q = (searchIn.value || '').trim().toLowerCase();
+
+        const filtered = allItems.filter(it => {
+          if (it.Category !== activeCat) return false;
+          if (sem && it.Semester !== sem) return false;
+          if (q) {
+            const hay = `${it.Title} ${it.PaperName} ${it.AuthorOrTag} ${it.Semester}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          const label = activeCat === 'QuickNote' ? 'quick exam notes' : 'e-books';
+          listEl.innerHTML = `<div class="empty-state">No ${label} uploaded for the selected filter yet.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = `<div class="grid-2">` + filtered.map(it => {
+          const isDrive = Boolean(extractDriveId(it.URL));
+          return `
+            <article class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                  ${it.Semester ? `<span class="badge">${esc(it.Semester)} Sem</span>` : ''}
+                  ${it.PaperName ? `<span class="badge badge-neutral">${esc(it.PaperName)}</span>` : ''}
+                </div>
+                <h3 style="margin:0 0 6px;font-size:1.02rem;color:var(--text);">${esc(it.Title)}</h3>
+                <div style="font-size:0.84rem;color:var(--text-muted);">
+                  ${it.AuthorOrTag ? esc(it.AuthorOrTag) : ''}
+                  ${it.SizeMB ? (it.AuthorOrTag ? ' · ' : '') + esc(it.SizeMB) + ' MB' : ''}
+                  ${it.UploadedAt ? ' · Added ' + esc(formatDateDisplay(it.UploadedAt)) : ''}
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${isDrive ? `<button type="button" class="btn btn-outline btn-sm lr-preview-btn" data-title="${esc(it.Title)}" data-url="${esc(it.URL)}">Preview PDF</button>` : ''}
+                <a class="btn btn-primary btn-sm" href="${esc(isDrive ? driveDownloadUrl(it.URL) : it.URL)}" target="_blank" rel="noopener">${isDrive ? 'Download PDF' : 'Open Resource ↗'}</a>
+              </div>
+            </article>`;
+        }).join('') + `</div>`;
+
+        listEl.querySelectorAll('.lr-preview-btn').forEach(btn => {
+          btn.addEventListener('click', () => openPreviewModal(btn.dataset.title, btn.dataset.url));
+        });
+      }
+
+      apiGet('getLearningResources').then(res => {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'Failed to load learning resources.');
+        allItems = (res.items || []).reverse();
+        const noteCount = allItems.filter(x => x.Category === 'QuickNote').length;
+        const ebookCount = allItems.filter(x => x.Category === 'EBook').length;
+        document.getElementById('cnt-note').textContent = `(${noteCount})`;
+        document.getElementById('cnt-ebook').textContent = `(${ebookCount})`;
+        render();
+      }).catch(err => {
+        listEl.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+      });
+    });
+  </script>
+</body>
+</html>
