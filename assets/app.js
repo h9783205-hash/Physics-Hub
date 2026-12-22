@@ -31,7 +31,7 @@
           <header class="site-header">
             <div class="container header-inner">
               <a class="brand" href="index.html">
-                <span class="brand-mark">${esc(CFG.shortMark || 'HPG')}</span>
+                <img class="brand-logo" src="assets/icon.png" alt="${esc(CFG.siteName || 'HPG Physics Hub')}">
                 <span class="brand-text">
                   <span class="brand-title">${esc(CFG.siteName || 'HPG Physics Hub')}</span>
                   <span class="brand-subtitle">${esc(CFG.subtitle || '')}</span>
