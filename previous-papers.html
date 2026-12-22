@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Previous Year Question Papers — HPG Physics Hub</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="config.js"></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body data-page="previous-papers">
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <span class="page-eyebrow">Gauhati University FYUGP Archive</span>
+      <h1>Previous Year Question Papers</h1>
+      <p>Browse and download semester-wise Physics Major, Minor, SEC, and MDC examination question papers.</p>
+    </div>
+  </section>
+
+  <main class="page-main">
+    <div class="container">
+
+      <!-- Semester-Wise Tabs -->
+      <div class="tabs" id="qp-sem-tabs"></div>
+
+      <!-- Filters -->
+      <div class="filter-bar">
+        <select id="qp-type"><option value="">All Paper Types</option></select>
+        <select id="qp-year"><option value="">All Exam Years</option></select>
+        <input type="search" id="qp-search" class="search-input" placeholder="Search by paper name or paper code...">
+      </div>
+
+      <div id="qp-list">
+        <div class="loader"><span class="spinner"></span> Loading question papers...</div>
+      </div>
+
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const { CFG, esc, apiGet, populateSelect, extractDriveId, driveDownloadUrl, openPreviewModal } = window.HPG;
+
+      let allPapers = [];
+      let activeSem = 'All';
+
+      const tabsWrap = document.getElementById('qp-sem-tabs');
+      const typeSel = document.getElementById('qp-type');
+      const yearSel = document.getElementById('qp-year');
+      const searchIn = document.getElementById('qp-search');
+      const listEl = document.getElementById('qp-list');
+
+      populateSelect(typeSel, CFG.paperTypes, 'All Paper Types');
+
+      function renderTabs() {
+        const tabs = ['All'].concat(CFG.semesters);
+        tabsWrap.innerHTML = tabs.map(sem => {
+          const cnt = sem === 'All' ? allPapers.length : allPapers.filter(p => p.Semester === sem).length;
+          const label = sem === 'All' ? 'All Semesters' : (sem === 'MDC' ? 'MDC' : `${sem} Sem`);
+          return `<button type="button" class="tab-btn ${sem === activeSem ? 'active' : ''}" data-sem="${esc(sem)}">${esc(label)} <span style="opacity:0.75;font-weight:500;">(${cnt})</span></button>`;
+        }).join('');
+
+        tabsWrap.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeSem = btn.dataset.sem;
+            renderTabs();
+            renderList();
+          });
+        });
+      }
+
+      function renderList() {
+        const typ = typeSel.value;
+        const yr = yearSel.value;
+        const q = (searchIn.value || '').trim().toLowerCase();
+
+        const filtered = allPapers.filter(p => {
+          if (activeSem !== 'All' && p.Semester !== activeSem) return false;
+          if (typ && p.PaperType !== typ) return false;
+          if (yr && p.ExamYear !== yr) return false;
+          if (q) {
+            const hay = `${p.PaperCode} ${p.PaperName} ${p.PaperType} ${p.ExamYear} ${p.AcademicSession}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="empty-state">No question papers found for this selection yet.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Semester</th>
+                  <th>Paper</th>
+                  <th>Type</th>
+                  <th>Year / Session</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map(p => {
+                  const isDrive = Boolean(extractDriveId(p.URL));
+                  const label = `${p.PaperCode ? p.PaperCode + ' — ' : ''}${p.PaperName} (${p.ExamYear || ''})`;
+                  return `
+                    <tr>
+                      <td><span class="badge badge-neutral">${esc(p.Semester === 'MDC' ? 'MDC' : p.Semester + ' Sem')}</span></td>
+                      <td>
+                        <div style="font-weight:600;color:var(--text);">${esc(p.PaperName)}</div>
+                        ${p.PaperCode ? `<div style="font-size:0.78rem;color:var(--text-muted);">${esc(p.PaperCode)}</div>` : ''}
+                      </td>
+                      <td><span class="badge">${esc(p.PaperType || 'Major')}</span></td>
+                      <td>${esc(p.ExamYear || '—')}${p.AcademicSession ? ` <span style="color:var(--text-muted);">(${esc(p.AcademicSession)})</span>` : ''}</td>
+                      <td style="text-align:right;white-space:nowrap;">
+                        ${isDrive ? `<button type="button" class="btn btn-ghost btn-sm qp-preview-btn" data-title="${esc(label)}" data-url="${esc(p.URL)}">Preview</button>` : ''}
+                        <a class="btn btn-primary btn-sm" href="${esc(isDrive ? driveDownloadUrl(p.URL) : p.URL)}" target="_blank" rel="noopener">Download</a>
+                      </td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
+
+        listEl.querySelectorAll('.qp-preview-btn').forEach(btn => {
+          btn.addEventListener('click', () => openPreviewModal(btn.dataset.title, btn.dataset.url));
+        });
+      }
+
+      [typeSel, yearSel].forEach(el => el.addEventListener('change', renderList));
+      searchIn.addEventListener('input', renderList);
+
+      apiGet('getQuestionPapers').then(res => {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'Could not load question papers.');
+        allPapers = (res.items || []).sort((a, b) => (parseInt(b.ExamYear, 10) || 0) - (parseInt(a.ExamYear, 10) || 0));
+        const years = [...new Set(allPapers.map(p => p.ExamYear).filter(Boolean))].sort().reverse();
+        populateSelect(yearSel, years, 'All Exam Years');
+        renderTabs();
+        renderList();
+      }).catch(err => {
+        listEl.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+      });
+    });
+  </script>
+</body>
+</html>
