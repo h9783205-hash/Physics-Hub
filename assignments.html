@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assignments — HPG Physics Hub</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="config.js"></script>
+  <script src="assets/app.js" defer></script>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body data-page="assignments">
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <span class="page-eyebrow">Online Assignment Portal</span>
+      <h1>Assignments &amp; Submissions</h1>
+      <p>View paper-wise assignment questions, submit your PDF securely using your Enrollment No. and Date of Birth, or track your submission status.</p>
+    </div>
+  </section>
+
+  <main class="page-main">
+    <div class="container">
+
+      <!-- Mode Tabs -->
+      <div class="tabs no-print">
+        <button type="button" class="tab-btn active" data-panel="panel-list">Assignments &amp; Submit</button>
+        <button type="button" class="tab-btn" data-panel="panel-status">Check My Submission Status</button>
+      </div>
+
+      <!-- PANEL 1: Browse & Submit -->
+      <section id="panel-list">
+        <div class="filter-bar no-print">
+          <select id="as-semester"><option value="">All Semesters</option></select>
+          <select id="as-status">
+            <option value="Open">Open Only</option>
+            <option value="">All Statuses</option>
+            <option value="Closed">Closed Only</option>
+          </select>
+          <input type="search" id="as-search" class="search-input" placeholder="Search by paper code, paper name, or title...">
+        </div>
+
+        <div id="assignments-list">
+          <div class="loader"><span class="spinner"></span> Loading assignments...</div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: Check My Submission Status -->
+      <section id="panel-status" style="display:none;">
+        <div class="card" style="max-width:680px;">
+          <h2 class="section-title" style="margin-bottom:6px;">Check Your Submission &amp; Marks</h2>
+          <p style="margin:0 0 16px;font-size:0.88rem;color:var(--text-muted);">
+            Enter your departmental Enrollment No. and Date of Birth (<code>ddmmyyyy</code>) to view your submitted assignments.
+          </p>
+          <form id="status-form" class="form-grid">
+            <div class="form-group">
+              <label for="st-enr">Enrollment No.</label>
+              <input id="st-enr" type="text" required placeholder="e.g. 260100123">
+            </div>
+            <div class="form-group">
+              <label for="st-dob">Date of Birth (ddmmyyyy)</label>
+              <input id="st-dob" type="text" required placeholder="e.g. 05082008" maxlength="10">
+            </div>
+            <div class="form-group full">
+              <button type="submit" class="btn btn-primary" id="st-btn">View My Submissions</button>
+            </div>
+          </form>
+          <div id="status-result" style="margin-top:16px;"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Submission Modal -->
+  <div class="modal-overlay" id="submit-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="sm-title">Submit Assignment</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="sm-close">Close</button>
+      </div>
+      <div id="sm-context" style="font-size:0.85rem;color:var(--text-muted);margin-bottom:14px;"></div>
+
+      <!-- Roster Verification Step -->
+      <div id="sm-verify-box">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="sm-enr">Enrollment No.</label>
+            <input id="sm-enr" type="text" placeholder="Enter Enrollment No.">
+          </div>
+          <div class="form-group">
+            <label for="sm-dob">Date of Birth (ddmmyyyy)</label>
+            <input id="sm-dob" type="text" placeholder="e.g. 05082008" maxlength="10">
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="sm-verify-btn" style="margin-top:14px;width:100%;">Verify &amp; Continue</button>
+      </div>
+
+      <!-- Open Mode Fields (for cross-departmental / MDC assignments) -->
+      <div id="sm-open-box" style="display:none;">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="sm-open-name">Full Name</label>
+            <input id="sm-open-name" type="text" placeholder="Enter your full name">
+          </div>
+          <div class="form-group">
+            <label for="sm-open-enr">Enrollment No.</label>
+            <input id="sm-open-enr" type="text" placeholder="Enter Enrollment No.">
+          </div>
+          <div class="form-group">
+            <label for="sm-open-roll">GU Roll No. (if available)</label>
+            <input id="sm-open-roll" type="text" placeholder="Optional">
+          </div>
+        </div>
+      </div>
+
+      <!-- File Upload Box -->
+      <div id="sm-upload-box" style="display:none;margin-top:14px;">
+        <div id="sm-verified-banner"></div>
+        <div id="sm-prev-warning"></div>
+        <div class="form-group" style="margin-top:12px;">
+          <label for="sm-file">Upload Assignment File (PDF / Image / DOCX · Max 15 MB)</label>
+          <input id="sm-file" type="file" accept=".pdf,.doc,.docx,image/*">
+        </div>
+        <button type="button" class="btn btn-primary" id="sm-submit-btn" style="margin-top:14px;width:100%;">Upload Assignment</button>
+      </div>
+
+      <div id="sm-msg"></div>
+
+      <!-- Confirmation Receipt -->
+      <div id="sm-receipt" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Overwrite Warning Confirmation Modal -->
+  <div class="modal-overlay" id="overwrite-modal" style="z-index:350;">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 style="color:var(--warning);">Existing Submission Found</h3>
+      </div>
+      <div id="ow-text" style="font-size:0.92rem;color:var(--text-secondary);"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="ow-cancel">No, Keep Earlier</button>
+        <button type="button" class="btn btn-danger" id="ow-confirm">Yes, Overwrite</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const { CFG, esc, apiGet, apiPost, populateSelect, readFileAsBase64, openPreviewModal, extractDriveId, formatDateDisplay, showToast } = window.HPG;
+
+      let allAssignments = [];
+      let activeAssign = null;
+      let verifiedStudent = null;
+      let pendingUpload = null;
+
+      const semSel = document.getElementById('as-semester');
+      const statusSel = document.getElementById('as-status');
+      const searchIn = document.getElementById('as-search');
+      const listEl = document.getElementById('assignments-list');
+
+      populateSelect(semSel, CFG.semesters, 'All Semesters');
+
+      // Safe MathJax typesetting helper
+      function typesetMath(el) {
+        let tries = 0;
+        const attempt = () => {
+          if (window.MathJax && window.MathJax.typesetPromise) {
+            const p = (window.MathJax.startup && window.MathJax.startup.promise) || Promise.resolve();
+            p.then(() => window.MathJax.typesetPromise([el])).catch(() => {});
+          } else if (tries < 25) {
+            tries++;
+            setTimeout(attempt, 200);
+          }
+        };
+        attempt();
+      }
+
+      // Main Tabs
+      document.querySelectorAll('.tabs .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tabs .tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-list').style.display = btn.dataset.panel === 'panel-list' ? 'block' : 'none';
+          document.getElementById('panel-status').style.display = btn.dataset.panel === 'panel-status' ? 'block' : 'none';
+        });
+      });
+
+      function getDeadlineInfo(a) {
+        const isClosed = String(a.Status) !== 'Open';
+        const allowLate = String(a.AllowLate).toLowerCase() === 'yes' || String(a.AllowLate).toLowerCase() === 'true';
+        if (isClosed) return { badge: 'Closed', cls: 'badge-danger', canSubmit: false };
+        if (a.DueDate) {
+          const due = new Date(a.DueDate);
+          if (!isNaN(due.getTime())) {
+            const now = new Date();
+            if (now > due) {
+              return allowLate
+                ? { badge: 'Late Submission Open', cls: 'badge-warning', canSubmit: true }
+                : { badge: 'Deadline Passed', cls: 'badge-danger', canSubmit: false };
+            }
+            const hoursLeft = (due - now) / 36e5;
+            if (hoursLeft <= 48) return { badge: 'Closing Soon', cls: 'badge-warning', canSubmit: true };
+          }
+        }
+        return { badge: 'Open', cls: 'badge-success', canSubmit: true };
+      }
+
+      function renderAssignments() {
+        const sem = semSel.value, st = statusSel.value;
+        const q = (searchIn.value || '').trim().toLowerCase();
+
+        const filtered = allAssignments.filter(a => {
+          if (sem && a.Semester !== sem) return false;
+          if (st && a.Status !== st) return false;
+          if (q) {
+            const hay = `${a.PaperCode} ${a.PaperName} ${a.Title} ${a.BodyTex}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="empty-state">No assignments match the selected filter.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:18px;">` +
+          filtered.map(a => {
+            const dl = getDeadlineInfo(a);
+            const bodyFormatted = esc(a.BodyTex || '').replace(/\n/g, '<br>');
+            const isDriveAtt = Boolean(extractDriveId(a.AttachmentURL));
+            return `
+              <article class="card">
+                <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px;">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <span class="badge">${esc(a.Semester)} Sem</span>
+                    ${a.PaperCode ? `<span class="badge badge-neutral">${esc(a.PaperCode)}</span>` : ''}
+                    <span class="badge badge-neutral">Assignment ${esc(a.AssignNo || '1')}</span>
+                    <span class="badge badge-neutral">${a.AccessMode === 'Open' ? 'Open Submission' : 'Dept. Roster'}</span>
+                  </div>
+                  <span class="badge ${dl.cls}">${esc(dl.badge)}</span>
+                </div>
+
+                <h2 style="margin:0;font-size:1.15rem;">${esc(a.Title)}</h2>
+                <div style="font-size:0.86rem;color:var(--text-muted);margin-top:3px;">
+                  ${esc(a.PaperName)}${a.AcademicSession ? ' · Session ' + esc(a.AcademicSession) : ''}
+                  ${a.DueDate ? ' · <strong>Due: ' + esc(formatDateDisplay(a.DueDate)) + '</strong>' : ''}
+                </div>
+
+                ${bodyFormatted ? `
+                  <div class="math-body" style="margin-top:14px;padding:14px 16px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.95rem;overflow-x:auto;">
+                    ${bodyFormatted}
+                  </div>` : ''}
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center;">
+                  ${dl.canSubmit
+                    ? `<button type="button" class="btn btn-primary btn-sm open-submit-btn" data-id="${esc(a.AssignmentID)}">Submit Assignment</button>`
+                    : `<button type="button" class="btn btn-ghost btn-sm" disabled>Submissions Closed</button>`}
+                  ${a.AttachmentURL ? (isDriveAtt
+                    ? `<button type="button" class="btn btn-outline btn-sm att-preview-btn" data-title="${esc(a.Title)}" data-url="${esc(a.AttachmentURL)}">View Attached Question Sheet</button>`
+                    : `<a class="btn btn-outline btn-sm" href="${esc(a.AttachmentURL)}" target="_blank" rel="noopener">Open Attached Sheet ↗</a>`) : ''}
+                </div>
+              </article>`;
+          }).join('') + `</div>`;
+
+        typesetMath(listEl);
+
+        listEl.querySelectorAll('.open-submit-btn').forEach(btn => {
+          btn.addEventListener('click', () => openSubmitModal(btn.dataset.id));
+        });
+        listEl.querySelectorAll('.att-preview-btn').forEach(btn => {
+          btn.addEventListener('click', () => openPreviewModal(btn.dataset.title, btn.dataset.url));
+        });
+      }
+
+      [semSel, statusSel].forEach(el => el.addEventListener('change', renderAssignments));
+      searchIn.addEventListener('input', renderAssignments);
+
+      /* ---------------- Submission Modal Logic ---------------- */
+      const submitModal = document.getElementById('submit-modal');
+      const owModal = document.getElementById('overwrite-modal');
+
+      function setModalMsg(html, cls) {
+        const el = document.getElementById('sm-msg');
+        el.innerHTML = html ? `<div class="alert alert-${cls || 'info'}">${html}</div>` : '';
+      }
+
+      function openSubmitModal(assignId) {
+        activeAssign = allAssignments.find(a => a.AssignmentID === assignId);
+        if (!activeAssign) return;
+        verifiedStudent = null;
+        pendingUpload = null;
+
+        document.getElementById('sm-title').textContent = `Submit: ${activeAssign.Title}`;
+        document.getElementById('sm-context').textContent =
+          `${activeAssign.Semester} Sem · ${activeAssign.PaperCode || ''} ${activeAssign.PaperName}`;
+
+        const isOpen = activeAssign.AccessMode === 'Open';
+        document.getElementById('sm-verify-box').style.display = isOpen ? 'none' : 'block';
+        document.getElementById('sm-open-box').style.display = isOpen ? 'block' : 'none';
+        document.getElementById('sm-upload-box').style.display = isOpen ? 'block' : 'none';
+        document.getElementById('sm-verified-banner').innerHTML = '';
+        document.getElementById('sm-prev-warning').innerHTML = '';
+        document.getElementById('sm-receipt').style.display = 'none';
+        document.getElementById('sm-receipt').innerHTML = '';
+        document.getElementById('sm-file').value = '';
+        setModalMsg('');
+
+        submitModal.classList.add('open');
+      }
+
+      document.getElementById('sm-close').addEventListener('click', () => submitModal.classList.remove('open'));
+      submitModal.addEventListener('click', (e) => { if (e.target === submitModal) submitModal.classList.remove('open'); });
+
+      // Step A: Verify Student against Roster
+      document.getElementById('sm-verify-btn').addEventListener('click', async () => {
+        const enr = document.getElementById('sm-enr').value.trim();
+        const dob = document.getElementById('sm-dob').value.trim();
+        if (!enr || !dob) {
+          setModalMsg('Please enter both Enrollment No. and Date of Birth (ddmmyyyy).', 'danger');
+          return;
+        }
+        const btn = document.getElementById('sm-verify-btn');
+        btn.disabled = true;
+        btn.textContent = 'Verifying...';
+        setModalMsg('');
+
+        try {
+          const v = await apiPost('verifyStudent', { enrollmentNo: enr, dob });
+          if (!v.ok) {
+            setModalMsg(esc(v.error), 'danger');
+            return;
+          }
+          verifiedStudent = Object.assign({ dob }, v.student);
+          document.getElementById('sm-verify-box').style.display = 'none';
+          document.getElementById('sm-upload-box').style.display = 'block';
+          document.getElementById('sm-verified-banner').innerHTML = `
+            <div class="alert alert-success" style="margin:0 0 10px;">
+              <strong>Verified:</strong> ${esc(v.student.name)} (${esc(v.student.enrollmentNo)})
+              ${v.student.guRollNo ? ' · GU Roll: ' + esc(v.student.guRollNo) : ''}
+              ${v.student.category ? ' · ' + esc(v.student.category) : ''}
+            </div>`;
+
+          // Check if student already submitted
+          const chk = await apiPost('checkSubmission', {
+            assignmentId: activeAssign.AssignmentID,
+            enrollmentNo: enr,
+            dob
+          });
+          if (chk.ok && chk.exists && chk.previous) {
+            document.getElementById('sm-prev-warning').innerHTML = `
+              <div class="alert alert-warning" style="margin:0;">
+                <strong>Already Submitted:</strong> You submitted <em>${esc(chk.previous.fileName)}</em> on ${esc(chk.previous.submittedAt)}. Uploading a new file will overwrite your earlier submission.
+              </div>`;
+          }
+        } catch (err) {
+          setModalMsg(esc(err.message), 'danger');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Verify & Continue';
+        }
+      });
+
+      // Step B: Upload Assignment (checks duplicate + confirms overwrite if needed)
+      document.getElementById('sm-submit-btn').addEventListener('click', async () => {
+        const file = document.getElementById('sm-file').files[0];
+        if (!file) { setModalMsg('Please select your assignment file.', 'danger'); return; }
+
+        let payload = { assignmentId: activeAssign.AssignmentID };
+        if (activeAssign.AccessMode === 'Open') {
+          const name = document.getElementById('sm-open-name').value.trim();
+          const enr = document.getElementById('sm-open-enr').value.trim();
+          const roll = document.getElementById('sm-open-roll').value.trim();
+          if (!name || !enr) { setModalMsg('Please enter your Full Name and Enrollment No.', 'danger'); return; }
+          payload.studentName = name;
+          payload.enrollmentNo = enr;
+          payload.guRollNo = roll;
+        } else {
+          if (!verifiedStudent) { setModalMsg('Please verify your Enrollment No. first.', 'danger'); return; }
+          payload.enrollmentNo = verifiedStudent.enrollmentNo;
+          payload.dob = verifiedStudent.dob;
+        }
+
+        const btn = document.getElementById('sm-submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Checking & Preparing...';
+        setModalMsg('');
+
+        try {
+          const fileData = await readFileAsBase64(file);
+          Object.assign(payload, fileData);
+
+          const chk = await apiPost('checkSubmission', {
+            assignmentId: payload.assignmentId,
+            enrollmentNo: payload.enrollmentNo,
+            dob: payload.dob || ''
+          });
+
+          if (chk.ok && chk.exists && chk.previous) {
+            pendingUpload = payload;
+            document.getElementById('ow-text').innerHTML = `
+              You already submitted this assignment on <strong>${esc(chk.previous.submittedAt)}</strong>
+              (file: <code>${esc(chk.previous.fileName)}</code>).<br><br>
+              Uploading a new file will <strong>overwrite your previous submission</strong> and reset its review status. Do you want to continue?`;
+            owModal.classList.add('open');
+            btn.disabled = false;
+            btn.textContent = 'Upload Assignment';
+            return;
+          }
+
+          await executeUpload(payload, false);
+        } catch (err) {
+          setModalMsg(esc(err.message), 'danger');
+          btn.disabled = false;
+          btn.textContent = 'Upload Assignment';
+        }
+      });
+
+      document.getElementById('ow-cancel').addEventListener('click', () => {
+        owModal.classList.remove('open');
+        pendingUpload = null;
+        setModalMsg('Your earlier submission was kept unchanged.', 'info');
+      });
+
+      document.getElementById('ow-confirm').addEventListener('click', async () => {
+        owModal.classList.remove('open');
+        if (!pendingUpload) return;
+        const p = pendingUpload;
+        pendingUpload = null;
+        await executeUpload(p, true);
+      });
+
+      async function executeUpload(payload, confirmOverwrite) {
+        const btn = document.getElementById('sm-submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Uploading...';
+        setModalMsg('Uploading file to server, please wait...', 'info');
+
+        try {
+          const res = await apiPost('submitAssignment', Object.assign({}, payload, { confirmOverwrite }));
+          if (res.needsConfirm && res.previous) {
+            pendingUpload = payload;
+            document.getElementById('ow-text').innerHTML = `
+              Existing submission found from <strong>${esc(res.previous.submittedAt)}</strong>. Overwrite it?`;
+            owModal.classList.add('open');
+            return;
+          }
+          if (!res.ok) {
+            setModalMsg(esc(res.error || 'Submission failed.'), 'danger');
+            return;
+          }
+
+          const r = res.receipt;
+          document.getElementById('sm-upload-box').style.display = 'none';
+          document.getElementById('sm-open-box').style.display = 'none';
+          setModalMsg('');
+
+          const rc = document.getElementById('sm-receipt');
+          rc.style.display = 'block';
+          rc.innerHTML = `
+            <div class="alert alert-success" style="margin-top:0;">
+              <strong>Assignment Submitted Successfully!</strong> Save or screenshot this receipt for your records.
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <tbody>
+                  <tr><th>Receipt ID</th><td><code>${esc(r.subId)}</code></td></tr>
+                  <tr><th>Student</th><td>${esc(r.studentName)} (${esc(r.enrollmentNo)})${r.guRollNo ? ' · Roll: ' + esc(r.guRollNo) : ''}</td></tr>
+                  <tr><th>Paper</th><td>${esc(r.paperCode)} — ${esc(r.paperName)}</td></tr>
+                  <tr><th>Assignment</th><td>${esc(r.title)}</td></tr>
+                  <tr><th>Saved File</th><td><code>${esc(r.fileName)}</code></td></tr>
+                  <tr><th>Submitted On</th><td>${esc(r.submittedAt)} ${r.isLate ? '<span class="badge badge-warning">Late</span>' : '<span class="badge badge-success">On Time</span>'}</td></tr>
+                  <tr><th>Revision</th><td>#${esc(r.revisionCount)}</td></tr>
+                </tbody>
+              </table>
+            </div>`;
+          showToast('Assignment submitted!', 'success');
+        } catch (err) {
+          setModalMsg(esc(err.message), 'danger');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Upload Assignment';
+        }
+      }
+
+      /* ---------------- Check My Submission Status ---------------- */
+      document.getElementById('status-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('st-btn');
+        const out = document.getElementById('status-result');
+        btn.disabled = true;
+        btn.textContent = 'Checking...';
+        out.innerHTML = '';
+
+        try {
+          const res = await apiPost('checkMyStatus', {
+            enrollmentNo: document.getElementById('st-enr').value.trim(),
+            dob: document.getElementById('st-dob').value.trim()
+          });
+          if (!res.ok) {
+            out.innerHTML = `<div class="alert alert-danger">${esc(res.error)}</div>`;
+            return;
+          }
+          const s = res.student;
+          const subs = res.submissions || [];
+          let html = `
+            <div class="alert alert-info">
+              <strong>${esc(s.name)}</strong> · Enrollment: ${esc(s.enrollmentNo)}
+              ${s.guRollNo ? ' · GU Roll: ' + esc(s.guRollNo) : ''} · ${esc(s.semester)} Sem (${esc(s.batch)})
+            </div>`;
+
+          if (!subs.length) {
+            html += `<div class="empty-state">You have not submitted any assignments yet.</div>`;
+          } else {
+            html += `
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Receipt</th>
+                      <th>Paper &amp; Assignment</th>
+                      <th>Submitted On</th>
+                      <th>Status</th>
+                      <th>Marks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${subs.map(r => `
+                      <tr>
+                        <td><code>${esc(r.subId)}</code></td>
+                        <td><strong>${esc(r.paperCode)}</strong> ${esc(r.assignTitle)}<div style="font-size:0.78rem;color:var(--text-muted);">Rev #${esc(r.revisionCount)}</div></td>
+                        <td>${esc(r.submittedAt)} ${r.isLate === 'Yes' ? '<span class="badge badge-warning">Late</span>' : ''}</td>
+                        <td><span class="badge ${r.status === 'Checked' ? 'badge-success' : 'badge-neutral'}">${esc(r.status)}</span></td>
+                        <td><strong>${esc(r.marks || '—')}</strong></td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>`;
+          }
+          out.innerHTML = html;
+        } catch (err) {
+          out.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'View My Submissions';
+        }
+      });
+
+      /* ---------------- Initial Load ---------------- */
+      apiGet('getAssignments').then(res => {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'Could not load assignments.');
+        allAssignments = (res.items || []).reverse();
+        renderAssignments();
+      }).catch(err => {
+        listEl.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+      });
+    });
+  </script>
+</body>
+</html>
