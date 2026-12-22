@@ -84,7 +84,7 @@
               <strong>${esc(CFG.siteName || 'HPG Physics Hub')}</strong> · ${esc(f.name || '')}, ${esc(f.designation || '')}, ${esc(f.department || '')}
               <div style="font-size:0.8rem;margin-top:2px;">${esc(f.institution || '')} (${esc(f.affiliation || '')})</div>
             </div>
-            <div>© ${year} · Academic Session ${esc(CFG.academicSession || '')}</div>
+            <div>© ${year} · Academic Session ${esc(CFG.academicSession || '')} · <a href="admin.html" style="color:var(--text-muted);">Admin</a></div>
           </div>
         </footer>`;
     }
